@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yokota"
+version = "0.1.0"
+description = "A Python library and command-line project."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+yokota = "yokota.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yokota"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
