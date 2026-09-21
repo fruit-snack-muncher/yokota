@@ -1,6 +1,41 @@
 # yokota
 
-A Python library and command-line project.
+A Python library for resolving diagrams of topological four-regular graphs and
+computing Kauffman bracket polynomials.
+
+## Diagram model
+
+An `edge` represents one segment of the diagram between consecutive crossings
+or graph vertices. Reuse the same `edge` object at the segment's two endpoints.
+A node's four incident segments are ordered `(NE, NW, SW, SE)`. This project
+uses the following crossing convention:
+
+- `True` is positive: the `NE-SW` strand passes over the `NW-SE` strand.
+- `False` is negative: the `NW-SE` strand passes over the `NE-SW` strand.
+
+`TopologicalGraph.from_crossing_spec()` constructs a closed link diagram from
+indexed segment data. Every entry contains four indices in `(NE, NW, SW, SE)`
+order followed by its crossing Boolean. Indices start at zero, are contiguous,
+and must each occur exactly twice.
+
+For example, a two-crossing Hopf diagram has four segment objects:
+
+```python
+from yokota import A, DELTA, TopologicalGraph
+
+hopf = TopologicalGraph.from_crossing_spec([
+    ([3, 1, 0, 2], True),
+    ([2, 0, 1, 3], True),
+])
+
+bracket = hopf.bracket_polynomial()
+assert (bracket - ((A**2 + A**-2) * DELTA + 2)).expand() == 0
+assert bracket.subs(DELTA, -A**2 - A**-2).expand() == -A**4 - A**-4
+```
+
+The union-find state is built from these segment objects. Resolving a crossing
+or vertex joins the corresponding pairs of segments, and the resulting
+equivalence classes are the components of the resolved diagram.
 
 ## Development setup
 
@@ -11,13 +46,13 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m yokota
-.\.venv\Scripts\yokota.exe
 ```
 
 Optional activation: `.\.venv\Scripts\Activate.ps1`. The commands above work without activation.
 
-After the editable install, `from yokota import hello` works in scripts run with this virtual environment. Package code lives in `src/yokota/`, and tests live in `tests/`.
+After the editable install, `from yokota import TopologicalGraph` works in
+scripts run with this virtual environment. Package code lives in `src/yokota/`,
+and tests live in `tests/`.
 
 The `.venv` directory is local and ignored by Git. Recreate it with the setup commands on each machine.
 

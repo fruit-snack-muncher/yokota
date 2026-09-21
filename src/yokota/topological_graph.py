@@ -1,0 +1,361 @@
+from sympy import symbols
+from sympy import Matrix
+from sympy.physics.quantum import TensorProduct
+
+
+A, DELTA = symbols('A DELTA')
+M = Matrix([[DELTA, -1], [-1, DELTA]])
+
+
+class edge:
+    """An arc segment whose endpoints are crossings or graph vertices."""
+
+    def __init__(self, label):
+        self.label = label
+
+    def __repr__(self):
+        return f"edge({self.label!r})"
+
+
+class node:
+    """
+    Allows for the creation of a node in the diagram of a TopologicalGraph,
+    which is a diagram of a topological 4-regular graph.
+    
+    The current implementation requires any diagram to be drawn such that each
+    vertex/crossing locally has incident edges at the NE, NW, SW, SE quadrants
+    relative to the center, mirroring the four quadrants in R^2.
+    
+    The list of incident edges must be passed to a node following these cardi-
+    nal directions. Otherwise, there is no guarantee the node will be represen-
+    tative of the graph diagram in mind.
+
+    crossings takes a boolean, either True of False, (or None). This encodes an
+    orientation at any crossing.
+     -> True: The NE-SW pair goes OVER the NW-SE pair.
+     -> False: The opposite crossing.
+     -> None: A vertex.
+
+    Note there are also two types of vertex resolutions specified, which repla-
+    ces any vertex by removing a small circular neighborhood, and replcing with
+    0/infinity tangles. The orientation of this resolution will be canonically
+    chosen as the NW strand.
+    """
+    ALLOWABLE_TYPES = frozenset(['crossing', 'vertex'])
+    RES_TYPES = frozenset(['0', 'inf'])
+
+    PAIRINGS = {
+        "0": ((0,1), (2,3)),
+        "inf": ((0,3), (1,2),)
+    }
+
+    Pairing = tuple[tuple[int, int], tuple[int, int]]
+
+    def __init__(self, label, incident_edges: list[edge], node_type: str, crossing: bool=None):
+        self.label = label
+        self.incident_edges = tuple(incident_edges)
+        self.node_type = node_type
+        self.crossing = crossing
+
+        if node_type not in self.ALLOWABLE_TYPES:
+            raise TypeError(
+                f'Node_type must be "crossing" or "vertex"; was given {node_type}'
+            )
+        
+        if len(incident_edges) != 4:
+            raise ValueError(
+                ('Every node must have 4 incident_edges.\n' +
+                f'Got {len(incident_edges)} incident edges instead;\n' +
+                f'incident_edges: {incident_edges}')
+            )
+
+        if node_type == 'vertex':
+            if crossing is not None:
+                raise ValueError(
+                    ('A crossing type of None must correspond with a node_type of "vertex".\n'+
+                    f'Got {node_type} instead.')
+                )
+        elif type(crossing) is not bool:
+            raise ValueError(
+                ('A crossing type of boolean type must correspond with a node_type of "crossing".\n'+
+                f'Got {node_type} instead.')
+            )
+
+        self.possible_crossings = ((self.incident_edges[0], self.incident_edges[2]),
+                                   (self.incident_edges[1], self.incident_edges[3]))
+
+    def v_res(self, res_type: str) -> Pairing:
+        if self.node_type != 'vertex':
+            raise ValueError(
+                'Vertex resolution must be for "vertex"-type nodes only.'
+            )
+
+        if res_type not in self.RES_TYPES:
+            raise ValueError(('"res_type" must be one of 0, inf.\n'+
+                              f'Got {res_type} instead.'))
+
+        return self.PAIRINGS[res_type]
+
+    def c_res(self) -> tuple[Pairing, Pairing]:
+        if self.node_type != 'crossing':
+            raise ValueError(
+                'Crossing resolution must be for "crossing"-type nodes only.'
+            )
+
+        if not self.crossing:
+            return self.PAIRINGS['0'], self.PAIRINGS['inf']
+
+        return self.PAIRINGS['inf'], self.PAIRINGS['0']
+        
+
+class TopologicalGraph:
+    """
+    A diagram of a topological four-regular graph.
+
+    Each ``edge`` is one indivisible segment between two crossings or graph
+    vertices. Reuse the same edge object at its two incident node positions.
+    A resolution joins pairs of these segments using union-find; the resulting
+    equivalence classes are the components of the resolved diagram.
+
+    Note the difference between edges as implemented and arcs in a Wirtinger
+    presentation. Every vertex or crossing is itself treated as a *type*
+    of graph node, and so edges are formed between these nodes.
+
+    Due to this construction, this package cannot represent a knot, link, or
+    topological 4-regular graph with no vertices or crossings on initialization.
+    So to model the unknot or unlink, it is necessary to do so indirectly, by
+    representing those as *resolutions* of TopologicalGraphs with at least one
+    vertex.
+    """
+
+    def __init__(self, node_list: list[node]):
+        self.node_list = tuple(node_list)
+        self.vertex_list = [node for node in self.node_list
+                            if node.node_type == 'vertex']
+        self.vertex_number = len(self.vertex_list)
+        self.crossing_list = [node for node in self.node_list
+                              if node.node_type == 'crossing']
+        self.crossing_number = len(self.crossing_list)
+
+        self.edge_set = set()
+        for diagram_node in self.node_list:
+            self.edge_set.update(diagram_node.incident_edges)
+
+        self.edge_parent = {e: e for e in self.edge_set}
+        self.edge_sizes = {e: 1 for e in self.edge_set}
+
+    @classmethod
+    def from_crossing_spec(cls, crossing_spec):
+        """Build a closed link diagram from indexed crossing data.
+
+        Each entry in ``crossing_spec`` is a pair consisting of four segment
+        indices in ``(NE, NW, SW, SE)`` order and a crossing boolean. ``True``
+        means the NE-SW strand passes over the NW-SE strand; ``False`` means
+        the opposite. Segment indices must be contiguous from zero, and every
+        segment must occur exactly twice across the diagram.
+        """
+        crossing_spec = tuple(crossing_spec)
+        if not crossing_spec:
+            raise ValueError("crossing_spec must contain at least one crossing.")
+
+        parsed_spec = []
+        segment_counts = {}
+        for crossing_idx, entry in enumerate(crossing_spec):
+            try:
+                incident_indices, crossing = entry
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    "Each crossing specification must be an "
+                    "(incident_indices, crossing) pair."
+                ) from error
+
+            incident_indices = tuple(incident_indices)
+            if len(incident_indices) != 4:
+                raise ValueError(
+                    f"Crossing {crossing_idx} must have four segment indices."
+                )
+            if type(crossing) is not bool:
+                raise TypeError(
+                    f"Crossing {crossing_idx} must use a boolean crossing value."
+                )
+            for segment_idx in incident_indices:
+                if type(segment_idx) is not int or segment_idx < 0:
+                    raise TypeError(
+                        "Segment indices must be non-negative integers."
+                    )
+                segment_counts[segment_idx] = (
+                    segment_counts.get(segment_idx, 0) + 1
+                )
+            parsed_spec.append((incident_indices, crossing))
+
+        expected_indices = set(range(max(segment_counts) + 1))
+        if set(segment_counts) != expected_indices:
+            raise ValueError("Segment indices must be contiguous from zero.")
+
+        invalid_counts = {
+            segment_idx: count
+            for segment_idx, count in segment_counts.items()
+            if count != 2
+        }
+        if invalid_counts:
+            raise ValueError(
+                "Every segment must occur exactly twice; "
+                f"got occurrence counts {invalid_counts}."
+            )
+
+        segments = [edge(segment_idx) for segment_idx in range(len(expected_indices))]
+        node_list = [
+            node(
+                crossing_idx,
+                [segments[segment_idx] for segment_idx in incident_indices],
+                "crossing",
+                crossing,
+            )
+            for crossing_idx, (incident_indices, crossing) in enumerate(parsed_spec)
+        ]
+        return cls(node_list)
+
+    # Following three methods taken from UnionFind.
+    def edge_find(self, e):
+        while e != self.edge_parent[e]:
+            self.edge_parent[e] = self.edge_parent[self.edge_parent[e]]
+            e = self.edge_parent[e]
+
+        return e
+
+    def edge_union(self, a, b):
+        a, b = self.edge_find(a), self.edge_find(b)
+        if a == b:
+            return
+        if self.edge_sizes[a] < self.edge_sizes[b]:
+            a, b = b, a
+        self.edge_parent[b] = a
+        self.edge_sizes[a] += self.edge_sizes[b]
+        self.edge_find(b)
+
+    def edge_class_size(self, a):
+        return self.edge_sizes[self.edge_find(a)]
+
+    def copy(self):
+        """Copy the graph, including its current resolution state."""
+        new = object.__new__(type(self))
+
+        new.node_list = self.node_list
+        new.edge_set = self.edge_set.copy()
+
+        new.edge_parent = self.edge_parent.copy()
+        new.edge_sizes = self.edge_sizes.copy()
+
+        new.vertex_list = self.vertex_list.copy()
+        new.vertex_number = self.vertex_number
+
+        new.crossing_list = self.crossing_list.copy()
+        new.crossing_number = self.crossing_number
+
+        return new
+
+    def component_count(self):
+        """Return the number of components in the current resolved state."""
+        return len({self.edge_find(e) for e in self.edge_set})
+
+
+    def crossing_resolution(self, crossing_idx: int):
+        """
+        Generate a resolution of the crossing_idx crossing in self.crossing_list.
+
+        Returns two copies of the TopologicalGraph, the first link corresponding
+        to the resolution multiplied by A, and the second link corresponding to the
+        resolution multiplied by A^{-1}, in the skein relation of the bracket
+        polynomial.
+        """
+
+        if crossing_idx not in range(0, self.crossing_number):
+            raise ValueError(
+                'crossing_idx out of range.\n'
+                f'Expected crossing_idx in [0, {self.crossing_number}); got {crossing_idx} instead.'
+            )
+
+        target_crossing = self.crossing_list[crossing_idx]
+
+        first, second = self.copy(), self.copy()
+        first_res, second_res = target_crossing.c_res()
+
+        for i, j in first_res:
+            first.edge_union(
+                target_crossing.incident_edges[i],
+                target_crossing.incident_edges[j],
+            )
+
+        for i, j in second_res:
+            second.edge_union(
+                target_crossing.incident_edges[i],
+                target_crossing.incident_edges[j],
+            )
+
+        first.crossing_number -= 1
+        second.crossing_number -= 1
+
+        first.crossing_list.remove(target_crossing)
+        second.crossing_list.remove(target_crossing)
+
+        return first, second
+
+
+    def vertex_resolution(self, bitstring: str):
+        """
+        Generate a vertex resolution according to a particular bitstring.
+        
+        A bitstring completely encodes the vertex resolutions of a graph, where
+        bits are ordered in a way that respects node_list. The 0-bit corresponds
+        to a 0-tangle, while the 1-bit correspondings to an infinity-tangle.
+
+        The resolution does NOT modify the original TopologicalGraph, and instead
+        creates a copy of the unresolved TopologicalGraph.
+        """
+
+        if len(bitstring) != self.vertex_number:
+            raise ValueError(
+                f"Expected {self.vertex_number} bits; got {len(bitstring)} instead."
+            )
+        if any(bit not in ('0','1') for bit in bitstring):
+            raise ValueError('bitstring must contain only "0" and "1".')
+
+        resolved_graph = self.copy()
+
+        bitstring = ['0' if bit == '0' else 'inf' for bit in bitstring]
+
+        for bit, node in list(zip(bitstring, resolved_graph.vertex_list)):
+            pairings = node.v_res(bit)
+
+            for i, j in pairings:
+                resolved_graph.edge_union(
+                    node.incident_edges[i], node.incident_edges[j]
+                )
+
+        resolved_graph.vertex_list = []
+        resolved_graph.vertex_number = 0
+
+        return resolved_graph
+
+
+    def bracket_polynomial(self):
+        """
+        Compute the bracket polynomial of a TopologicalGraph with no outlying
+        vertices - i.e. a fully vertex-resolved graph, i.e. a link.
+
+        Tested against many known examples.
+        """
+        if self.vertex_number > 0:
+            raise ValueError(
+                'The bracket polynomial only accepts TopologicalGraphs with 0 vertices;\n'+
+                f'Got {self.vertex_number} instead.'
+            )
+
+        if self.crossing_number == 0:
+            components = self.component_count()
+
+            return DELTA**(components-1)
+
+        first, second = self.crossing_resolution(0)
+
+        return A * first.bracket_polynomial() + A**(-1) * second.bracket_polynomial()
