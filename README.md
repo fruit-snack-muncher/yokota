@@ -13,17 +13,18 @@ uses the following crossing convention:
 - `True` is positive: the `NE-SW` strand passes over the `NW-SE` strand.
 - `False` is negative: the `NW-SE` strand passes over the `NE-SW` strand.
 
-`TopologicalGraph.from_crossing_spec()` constructs a closed link diagram from
+`TopologicalGraph.from_node_spec()` constructs a closed graph diagram from
 indexed segment data. Every entry contains four indices in `(NE, NW, SW, SE)`
-order followed by its crossing Boolean. Indices start at zero, are contiguous,
-and must each occur exactly twice.
+order followed by `True` or `False` for a crossing, or `None` for a graph
+vertex. Indices start at zero, are contiguous, and must each occur exactly
+twice.
 
 For example, a two-crossing Hopf diagram has four segment objects:
 
 ```python
 from yokota import A, DELTA, TopologicalGraph
 
-hopf = TopologicalGraph.from_crossing_spec([
+hopf = TopologicalGraph.from_node_spec([
     ([3, 1, 0, 2], True),
     ([2, 0, 1, 3], True),
 ])

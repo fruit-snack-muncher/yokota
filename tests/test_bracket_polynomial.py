@@ -134,7 +134,7 @@ def test_reidemeister_three_preserves_bracket(left_name, right_name) -> None:
 
 
 @pytest.mark.parametrize(
-    "crossing_spec",
+    "node_spec",
     [
         [],
         [([0, 1, 2], True)],
@@ -142,6 +142,6 @@ def test_reidemeister_three_preserves_bracket(left_name, right_name) -> None:
         [([0, 0, 1, 1], "positive")],
     ],
 )
-def test_from_crossing_spec_rejects_malformed_diagrams(crossing_spec) -> None:
+def test_from_node_spec_rejects_malformed_diagrams(node_spec) -> None:
     with pytest.raises((TypeError, ValueError)):
-        TopologicalGraph.from_crossing_spec(crossing_spec)
+        TopologicalGraph.from_node_spec(node_spec)

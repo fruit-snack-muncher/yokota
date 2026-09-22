@@ -145,38 +145,40 @@ class TopologicalGraph:
         self.edge_sizes = {e: 1 for e in self.edge_set}
 
     @classmethod
-    def from_crossing_spec(cls, crossing_spec):
-        """Build a closed link diagram from indexed crossing data.
+    def from_node_spec(cls, node_spec):
+        """Build a closed graph diagram from indexed node data.
 
-        Each entry in ``crossing_spec`` is a pair consisting of four segment
-        indices in ``(NE, NW, SW, SE)`` order and a crossing boolean. ``True``
-        means the NE-SW strand passes over the NW-SE strand; ``False`` means
-        the opposite. Segment indices must be contiguous from zero, and every
-        segment must occur exactly twice across the diagram.
+        Each entry in ``node_spec`` is a pair consisting of four segment
+        indices in ``(NE, NW, SW, SE)`` order and a crossing value. ``True``
+        means the NE-SW strand passes over the NW-SE strand, ``False`` means
+        the opposite, and ``None`` makes the node a graph vertex. Segment
+        indices must be contiguous from zero, and every segment must occur
+        exactly twice across the diagram.
         """
-        crossing_spec = tuple(crossing_spec)
-        if not crossing_spec:
-            raise ValueError("crossing_spec must contain at least one crossing.")
+        node_spec = tuple(node_spec)
+        if not node_spec:
+            raise ValueError("node_spec must contain at least one node.")
 
         parsed_spec = []
         segment_counts = {}
-        for crossing_idx, entry in enumerate(crossing_spec):
+        for node_idx, entry in enumerate(node_spec):
             try:
                 incident_indices, crossing = entry
             except (TypeError, ValueError) as error:
                 raise ValueError(
-                    "Each crossing specification must be an "
+                    "Each node specification must be an "
                     "(incident_indices, crossing) pair."
                 ) from error
 
             incident_indices = tuple(incident_indices)
             if len(incident_indices) != 4:
                 raise ValueError(
-                    f"Crossing {crossing_idx} must have four segment indices."
+                    f"Node {node_idx} must have four segment indices."
                 )
-            if type(crossing) is not bool:
+            if crossing is not None and type(crossing) is not bool:
                 raise TypeError(
-                    f"Crossing {crossing_idx} must use a boolean crossing value."
+                    f"Node {node_idx} must use True, False, or None as its "
+                    "crossing value."
                 )
             for segment_idx in incident_indices:
                 if type(segment_idx) is not int or segment_idx < 0:
@@ -206,12 +208,12 @@ class TopologicalGraph:
         segments = [edge(segment_idx) for segment_idx in range(len(expected_indices))]
         node_list = [
             node(
-                crossing_idx,
+                node_idx,
                 [segments[segment_idx] for segment_idx in incident_indices],
-                "crossing",
+                "vertex" if crossing is None else "crossing",
                 crossing,
             )
-            for crossing_idx, (incident_indices, crossing) in enumerate(parsed_spec)
+            for node_idx, (incident_indices, crossing) in enumerate(parsed_spec)
         ]
         return cls(node_list)
 

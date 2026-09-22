@@ -69,3 +69,18 @@ def test_crossing_resolution_preserves_prior_vertex_unions() -> None:
     _, infinity_resolution = vertex_resolved.crossing_resolution(0)
 
     assert infinity_resolution.component_count() == 1
+
+
+def test_from_node_spec_builds_vertices_and_crossings() -> None:
+    graph = TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 3], None),
+        ([0, 1, 2, 3], True),
+    ])
+
+    assert graph.vertex_number == 1
+    assert graph.crossing_number == 1
+    assert graph.node_list[0].node_type == "vertex"
+    assert graph.node_list[0].crossing is None
+    assert graph.node_list[1].node_type == "crossing"
+    assert graph.node_list[1].crossing is True
+    assert graph.node_list[0].incident_edges == graph.node_list[1].incident_edges
