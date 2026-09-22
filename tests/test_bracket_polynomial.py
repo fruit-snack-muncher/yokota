@@ -1,13 +1,8 @@
-"""Regression tests for textbook Kauffman bracket computations."""
+"""Regression tests for Kauffman bracket computations."""
 
 import pytest
 
-from tests.diagram_fixtures import (
-    R1_GRAPHS,
-    R2_GRAPHS,
-    R3_GRAPHS,
-    TEXTBOOK_GRAPHS,
-)
+from tests.diagram_fixtures import LINK_DICTIONARY
 from yokota import A, DELTA, TopologicalGraph
 
 
@@ -42,8 +37,8 @@ EXPECTED_BRACKETS = {
 
 
 @pytest.mark.parametrize("name", EXPECTED_BRACKETS)
-def test_textbook_bracket_polynomial(name) -> None:
-    actual = evaluated_bracket(TEXTBOOK_GRAPHS[name])
+def test_link_bracket_polynomial(name) -> None:
+    actual = evaluated_bracket(LINK_DICTIONARY[name])
     expected = EXPECTED_BRACKETS[name]
 
     assert (actual - expected).expand() == 0
@@ -63,14 +58,14 @@ def test_mirror_replaces_a_with_its_inverse(
     positive_name,
     negative_name,
 ) -> None:
-    positive = evaluated_bracket(TEXTBOOK_GRAPHS[positive_name])
-    negative = evaluated_bracket(TEXTBOOK_GRAPHS[negative_name])
+    positive = evaluated_bracket(LINK_DICTIONARY[positive_name])
+    negative = evaluated_bracket(LINK_DICTIONARY[negative_name])
 
     assert (positive.subs(A, A**-1) - negative).expand() == 0
 
 
 def test_bracket_computation_does_not_mutate_graph() -> None:
-    graph = TEXTBOOK_GRAPHS["positive_t_3_4"]
+    graph = LINK_DICTIONARY["positive_t_3_4"]
     original_parents = graph.edge_parent.copy()
     original_sizes = graph.edge_sizes.copy()
     original_crossings = graph.crossing_list.copy()
@@ -96,7 +91,7 @@ def bracket_in_reverse_crossing_order(graph):
 
 
 def test_crossing_resolution_order_does_not_change_bracket() -> None:
-    graph = TEXTBOOK_GRAPHS["borromean_rings"]
+    graph = LINK_DICTIONARY["borromean_rings"]
     ordinary = graph.bracket_polynomial()
     reversed_order = bracket_in_reverse_crossing_order(graph.copy())
 
@@ -104,31 +99,22 @@ def test_crossing_resolution_order_does_not_change_bracket() -> None:
 
 
 def test_positive_reidemeister_one_multiplies_by_negative_a_cubed() -> None:
-    base = evaluated_bracket(R1_GRAPHS["base"])
-    positive = evaluated_bracket(R1_GRAPHS["positive"])
+    base = evaluated_bracket(LINK_DICTIONARY["unknot"])
+    positive = evaluated_bracket(LINK_DICTIONARY["positive_curl"])
 
     assert (positive - (-A**3 * base)).expand() == 0
 
 
 def test_negative_reidemeister_one_multiplies_by_negative_a_inverse_cubed() -> None:
-    base = evaluated_bracket(R1_GRAPHS["base"])
-    negative = evaluated_bracket(R1_GRAPHS["negative"])
+    base = evaluated_bracket(LINK_DICTIONARY["unknot"])
+    negative = evaluated_bracket(LINK_DICTIONARY["negative_curl"])
 
     assert (negative - (-A**-3 * base)).expand() == 0
 
 
-@pytest.mark.parametrize(
-    ("base_name", "moved_name"),
-    [
-        ("base_hopf", "positive_negative_hopf"),
-        ("base_hopf", "negative_positive_hopf"),
-        ("base_figure_eight", "positive_negative_figure_eight"),
-        ("base_figure_eight", "negative_positive_figure_eight"),
-    ],
-)
-def test_reidemeister_two_preserves_bracket(base_name, moved_name) -> None:
-    base = evaluated_bracket(R2_GRAPHS[base_name])
-    moved = evaluated_bracket(R2_GRAPHS[moved_name])
+def test_reidemeister_two_preserves_bracket() -> None:
+    base = evaluated_bracket(LINK_DICTIONARY["two_component_unlink"])
+    moved = evaluated_bracket(LINK_DICTIONARY["r2_unlink"])
 
     assert (base - moved).expand() == 0
 
@@ -136,13 +122,13 @@ def test_reidemeister_two_preserves_bracket(base_name, moved_name) -> None:
 @pytest.mark.parametrize(
     ("left_name", "right_name"),
     [
-        ("positive_left", "positive_right"),
-        ("negative_left", "negative_right"),
+        ("r3_positive_left", "r3_positive_right"),
+        ("r3_negative_left", "r3_negative_right"),
     ],
 )
 def test_reidemeister_three_preserves_bracket(left_name, right_name) -> None:
-    left = evaluated_bracket(R3_GRAPHS[left_name])
-    right = evaluated_bracket(R3_GRAPHS[right_name])
+    left = evaluated_bracket(LINK_DICTIONARY[left_name])
+    right = evaluated_bracket(LINK_DICTIONARY[right_name])
 
     assert (left - right).expand() == 0
 

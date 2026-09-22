@@ -1,6 +1,6 @@
-from sympy import symbols
-from sympy import Matrix
-from sympy.physics.quantum import TensorProduct
+from itertools import product
+
+from sympy import Matrix, kronecker_product, symbols
 
 
 A, DELTA = symbols('A DELTA')
@@ -338,6 +338,13 @@ class TopologicalGraph:
         return resolved_graph
 
 
+    # ================================================================= #
+    #                                                                   #
+    #                        COMPUTING INVARIANTS                       #
+    #                                                                   #
+    # ================================================================= #
+
+
     def bracket_polynomial(self):
         """
         Compute the bracket polynomial of a TopologicalGraph with no outlying
@@ -359,3 +366,33 @@ class TopologicalGraph:
         first, second = self.crossing_resolution(0)
 
         return A * first.bracket_polynomial() + A**(-1) * second.bracket_polynomial()
+
+
+    def yokota(self):
+        """Compute the Yokota invariant from all binary vertex resolutions.
+
+        The bracket vector is ordered lexicographically by its resolution
+        bitstrings (``00...0`` through ``11...1``). The middle matrix is the
+        corresponding Kronecker power of ``M``. With no vertices, this reduces
+        to the bracket times its image under ``A -> A**-1``.
+
+        A scalar SymPy expression is returned, rather than a 1-by-1 matrix.
+        """
+        central_M = Matrix([[1]])
+        for _ in range(self.vertex_number):
+            central_M = kronecker_product(central_M, M)
+
+        bracket_polynomials = []
+        for bits in product("01", repeat=self.vertex_number):
+            resolved_graph = self.vertex_resolution("".join(bits))
+            bracket_polynomials.append(resolved_graph.bracket_polynomial())
+
+        mirror_bracket_polynomials = [
+            polynomial.subs(A, A**-1)
+            for polynomial in bracket_polynomials
+        ]
+
+        bracket_vector = Matrix([bracket_polynomials])
+        mirror_bracket_vector = Matrix(mirror_bracket_polynomials)
+        result = bracket_vector * central_M * mirror_bracket_vector
+        return result[0, 0]

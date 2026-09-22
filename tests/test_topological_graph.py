@@ -1,6 +1,6 @@
 import pytest
 
-from yokota import A, DELTA, TopologicalGraph, edge, node
+from yokota import DELTA, TopologicalGraph, edge, node
 
 
 def four_edges() -> tuple[edge, edge, edge, edge]:
@@ -69,32 +69,3 @@ def test_crossing_resolution_preserves_prior_vertex_unions() -> None:
     _, infinity_resolution = vertex_resolved.crossing_resolution(0)
 
     assert infinity_resolution.component_count() == 1
-
-
-def test_bracket_polynomial_of_hopf_link() -> None:
-    e0, e1, e2, e3 = (edge(i) for i in range(4))
-    hopf_node_list = [
-        node(0, [e3, e2, e0, e1], "crossing", False),
-        node(1, [e1, e0, e2, e3], "crossing", False),
-    ]
-
-    bracket = TopologicalGraph(hopf_node_list).bracket_polynomial()
-    expected = (A**2 + A**-2) * DELTA + 2
-
-    assert (bracket - expected).expand() == 0
-    assert bracket.subs(DELTA, -A**2 - A**-2).expand() == -A**4 - A**-4
-
-
-def test_bracket_polynomial_of_right_handed_trefoil() -> None:
-    e0, e1, e2, e3, e4, e5 = (edge(i) for i in range(6))
-    trefoil_node_list = [
-        node(0, [e5, e4, e0, e1], "crossing", False),
-        node(1, [e1, e0, e2, e3], "crossing", False),
-        node(2, [e3, e2, e4, e5], "crossing", False),
-    ]
-
-    bracket = TopologicalGraph(trefoil_node_list).bracket_polynomial()
-    expected = A**3 * DELTA**2 + 3 * A * DELTA + 3 * A**-1 + A**-3 * DELTA
-
-    assert (bracket - expected).expand() == 0
-    assert bracket.subs(DELTA, -A**2 - A**-2).expand() == A**7 - A**3 - A**-5

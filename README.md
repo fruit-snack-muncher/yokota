@@ -33,6 +33,24 @@ assert (bracket - ((A**2 + A**-2) * DELTA + 2)).expand() == 0
 assert bracket.subs(DELTA, -A**2 - A**-2).expand() == -A**4 - A**-4
 ```
 
+For a four-valent graph, `yokota()` combines the bracket polynomials of all
+binary vertex resolutions. For example, this one-vertex diagram has two loop
+segments:
+
+```python
+from yokota import DELTA, TopologicalGraph, edge, node
+
+first, second = edge("first"), edge("second")
+graph = TopologicalGraph([
+    node("vertex", [first, first, second, second], "vertex"),
+])
+
+assert (graph.yokota() - (DELTA**3 - DELTA)).expand() == 0
+```
+
+On a link diagram with no graph vertices, `yokota()` is the product of its
+bracket polynomial and the result of substituting `A**-1` for `A`.
+
 The union-find state is built from these segment objects. Resolving a crossing
 or vertex joins the corresponding pairs of segments, and the resulting
 equivalence classes are the components of the resolved diagram.
