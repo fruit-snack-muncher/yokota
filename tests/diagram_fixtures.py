@@ -1,6 +1,6 @@
 """Link diagrams used by the invariant regression tests."""
 
-from yokota import TopologicalGraph, edge, node
+from yokota import TopologicalGraph, edge, node, A, DELTA
 
 
 def _resolved_vertex_graph(incident_indices):
@@ -17,101 +17,123 @@ def _resolved_vertex_graph(incident_indices):
 Due to the geometric constraints of the way I've defined + and -
 crossings, reconstructing the diagrams will definitely take some
 squinting. Remember incident edges are always listed (NE, NW, SW, SE).
+
+Taken from the Thistlethwaite Link Table and the Rolfsen knot table.
+ -> (https://katlas.org/wiki/The_Thistlethwaite_Link_Table).
+ -> (https://katlas.org/wiki/The_Rolfsen_Knot_Table).
+
+The names of each knot/link are with reference to those in each of the
+tables, and diagrams are directly borrowed after.
 """
 
 LINK_DICTIONARY = {
     "unknot": _resolved_vertex_graph([0, 1, 1, 0]),
     "two_component_unlink": _resolved_vertex_graph([0, 0, 1, 1]),
-    "positive_curl": TopologicalGraph.from_node_spec([
+
+    # trefoil; Rolfsen
+    "3_1": TopologicalGraph.from_node_spec([
+        ([3, 0, 1, 2], False),
+        ([4, 2, 1, 5], True),
+        ([0, 3, 4, 5], False),
+    ]),
+
+    # i.e. Figure 8 knot; Rolfsen
+    "4_1": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 3], True),
+        ([1, 4, 5, 2], True),
+        ([6, 3, 5, 7], False),
+        ([7, 4, 0, 6], False),
+    ]),
+
+    # i.e. cinquefoil knot; Rolfsen
+    "5_1": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 3], True),
+        ([4, 5, 2, 1], False),
+        ([8, 5, 4, 9], True),
+        ([6, 8, 9, 7], True),
+        ([6, 7, 0, 3], False),
+    ]),
+
+    # i.e. Hopf link; Thistlethwaite 
+    "L2a1": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 3], False),
+        ([3, 2, 1, 0], False),
+    ]),
+
+    # i.e. solomon knot; Thistlethwaite 
+    "L4a1": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 3], True),
+        ([3, 2, 7, 6], True),
+        ([5, 4, 6, 7], True),
+        ([1, 0, 4, 5], True),
+    ]),
+
+    # i.e. Borromean rings; Thistlethwaite 
+    "L6a4": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 3], False),
+        ([6, 4, 0, 8], True),
+        ([4, 5, 7, 1], True),
+        ([10, 9, 5, 6], True),
+        ([10, 8, 3, 11], False),
+        ([7, 9, 11, 2], False),
+    ]),
+
+
+    # Test r1 on the unknot with positive/negative crossings.
+    "+_curl": TopologicalGraph.from_node_spec([
         ([1, 0, 0, 1], True),
     ]),
-    "negative_curl": TopologicalGraph.from_node_spec([
+    "-_curl": TopologicalGraph.from_node_spec([
         ([1, 0, 0, 1], False),
     ]),
+
+    # Tests r2 with a simple unlink.
     "r2_unlink": TopologicalGraph.from_node_spec([
         ([3, 1, 0, 2], True),
         ([2, 0, 1, 3], False),
     ]),
-    "positive_hopf": TopologicalGraph.from_node_spec([
-        ([3, 1, 0, 2], True),
-        ([2, 0, 1, 3], True),
+
+    # Tests r3 with various orientations.
+    "+_r3_top_ou": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 2], True),
+        ([3, 4, 5, 1], True),
+        ([4, 3, 0, 5], True),
     ]),
-    "negative_hopf": TopologicalGraph.from_node_spec([
-        ([3, 1, 0, 2], False),
-        ([2, 0, 1, 3], False),
+    "+_r3_bottom_uo": TopologicalGraph.from_node_spec([
+        ([0, 0, 1, 2], True),
+        ([1, 5, 4, 3], True),
+        ([5, 2, 3, 4], True),
     ]),
-    "positive_trefoil": TopologicalGraph.from_node_spec([
-        ([5, 2, 0, 3], True),
-        ([3, 0, 1, 4], True),
-        ([4, 1, 2, 5], True),
+    "-_r3_top_ou": TopologicalGraph.from_node_spec([
+        ([0, 1, 2, 2], False),
+        ([3, 5, 1, 4], False),
+        ([5, 3, 4, 0], False),
     ]),
-    "negative_trefoil": TopologicalGraph.from_node_spec([
-        ([5, 2, 0, 3], False),
-        ([3, 0, 1, 4], False),
-        ([4, 1, 2, 5], False),
+    "-_r3_bottom_uo": TopologicalGraph.from_node_spec([
+        ([0, 0, 1, 2], False),
+        ([3, 1, 5, 4], False),
+        ([2, 3, 4, 5], False),
     ]),
-    "figure_eight": TopologicalGraph.from_node_spec([
-        ([5, 1, 0, 2], True),
-        ([2, 3, 6, 7], True),
-        ([0, 1, 4, 3], False),
-        ([5, 7, 6, 4], False),
-    ]),
-    "positive_cinquefoil": TopologicalGraph.from_node_spec([
-        ([9, 4, 0, 5], True),
-        ([5, 0, 1, 6], True),
-        ([6, 1, 2, 7], True),
-        ([7, 2, 3, 8], True),
-        ([8, 3, 4, 9], True),
-    ]),
-    "negative_cinquefoil": TopologicalGraph.from_node_spec([
-        ([9, 4, 0, 5], False),
-        ([5, 0, 1, 6], False),
-        ([6, 1, 2, 7], False),
-        ([7, 2, 3, 8], False),
-        ([8, 3, 4, 9], False),
-    ]),
-    "positive_solomon": TopologicalGraph.from_node_spec([
-        ([7, 3, 0, 4], True),
-        ([4, 0, 1, 5], True),
-        ([5, 1, 2, 6], True),
-        ([6, 2, 3, 7], True),
-    ]),
-    "borromean_rings": TopologicalGraph.from_node_spec([
-        ([8, 2, 0, 3], False),
-        ([11, 3, 4, 9], True),
-        ([4, 0, 1, 5], False),
-        ([9, 5, 6, 10], True),
-        ([6, 1, 2, 7], False),
-        ([10, 7, 8, 11], True),
-    ]),
-    "positive_t_3_4": TopologicalGraph.from_node_spec([
-        ([11, 3, 0, 4], True),
-        ([15, 4, 5, 12], True),
-        ([5, 0, 1, 6], True),
-        ([12, 6, 7, 13], True),
-        ([7, 1, 2, 8], True),
-        ([13, 8, 9, 14], True),
-        ([9, 2, 3, 10], True),
-        ([14, 10, 11, 15], True),
-    ]),
-    "r3_positive_left": TopologicalGraph.from_node_spec([
-        ([4, 1, 0, 2], True),
-        ([5, 2, 3, 5], True),
-        ([3, 0, 1, 4], True),
-    ]),
-    "r3_positive_right": TopologicalGraph.from_node_spec([
-        ([5, 3, 1, 4], True),
-        ([1, 0, 0, 2], True),
-        ([4, 2, 3, 5], True),
-    ]),
-    "r3_negative_left": TopologicalGraph.from_node_spec([
-        ([4, 1, 0, 2], False),
-        ([5, 2, 3, 5], False),
-        ([3, 0, 1, 4], False),
-    ]),
-    "r3_negative_right": TopologicalGraph.from_node_spec([
-        ([5, 3, 1, 4], False),
-        ([1, 0, 0, 2], False),
-        ([4, 2, 3, 5], False),
-    ]),
+}
+
+
+EXPECTED_BRACKETS = {
+    "unknot": 1,
+    "two_component_unlink": DELTA,
+
+    "3_1": A**7 - A**3 - A**-5,
+    "4_1": A**8 - A**4 + 1 - A**-4 + A**-8,
+    "5_1": A**13 + A**9 + A**5 - A - A**-7,
+    "L2a1": - A**4 - A**-4,
+    "L4a1": -A**6 - A**-2 + A**-6 - A**-10,
+    "L6a4": -A**12 + 3*A**8 - 2*A**4 + 4 - 2*A**-4 + 3*A**-8 - A**-12,
+
+    "+_curl": -A**3,
+    "-_curl": -A**-3,
+    "r2_unlink": DELTA,
+
+    "+_r3_top_ou": A**-7 + A,
+    "+_r3_bottom_uo": A**-7 + A,
+    "-_r3_top_ou": A**7 + A**-1,
+    "-_r3_bottom_uo": A**7 + A**-1
 }
