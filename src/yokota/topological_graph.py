@@ -24,20 +24,19 @@ class node:
     
     The current implementation requires any diagram to be drawn such that each
     vertex/crossing locally has incident edges at the NE, NW, SW, SE quadrants
-    relative to the center, mirroring the four quadrants in R^2.
+    relative to the center, mirroring the four quadrants in R^2. As such, this
+    representation is basically an extended *planar code* that captures the beha-
+    vior of vertices as well, where a notion of orientation is intrinsic to the
+    representation of a ndoe.
     
-    The list of incident edges must be passed to a node following these cardi-
-    nal directions. Otherwise, there is no guarantee the node will be represen-
-    tative of the graph diagram in mind.
-
-    crossings takes a boolean, either True of False, (or None). This encodes an
-    orientation at any crossing.
+    "crossings" takes a boolean (or None). This encodes an orientation at any 
+    crossing, or specifies the node is a vertex.
      -> True: The NE-SW pair goes OVER the NW-SE pair.
      -> False: The opposite crossing.
      -> None: A vertex.
 
     Note there are also two types of vertex resolutions specified, which repla-
-    ces any vertex by removing a small circular neighborhood, and replcing with
+    ces any vertex by removing a small circular neighborhood, and replacing with
     0/infinity tangles. The orientation of this resolution will be canonically
     chosen as the NW strand.
     """
@@ -117,16 +116,23 @@ class TopologicalGraph:
     A resolution joins pairs of these segments using union-find; the resulting
     equivalence classes are the components of the resolved diagram.
 
-    Note the difference between edges as implemented and arcs in a Wirtinger
-    presentation. Every vertex or crossing is itself treated as a *type*
-    of graph node, and so edges are formed between these nodes.
-
     Due to this construction, this package cannot represent a knot, link, or
     topological 4-regular graph with no vertices or crossings on initialization.
     So to model the unknot or unlink, it is necessary to do so indirectly, by
     representing those as *resolutions* of TopologicalGraphs with at least one
-    vertex.
+    vertex or crossing.
+
+    Note this is a pretty hefty package, and may be difficult to parse due to
+    the huge amount of information needed to represent each graph. However, we 
+    hope the implementation is reasonably clear. Docstrings have been added as 
+    a result.
     """
+
+    # ================================================================= #
+    #                                                                   #
+    #                           INITIALIZATION                          #
+    #                                                                   #
+    # ================================================================= #
 
     def __init__(self, node_list: list[node]):
         self.node_list = tuple(node_list)
@@ -217,7 +223,17 @@ class TopologicalGraph:
         ]
         return cls(node_list)
 
-    # Following three methods taken from UnionFind.
+
+    # ================================================================= #
+    #                                                                   #
+    #                         EDGE SET UNIONFIND                        #
+    #                                                                   #
+    # ================================================================= #.
+    """
+    The following three methods act on the edge_set. This is basically a
+    convenient way to represent resolutions as merging/equating edges
+    with another.
+    """
     def edge_find(self, e):
         while e != self.edge_parent[e]:
             self.edge_parent[e] = self.edge_parent[self.edge_parent[e]]
@@ -237,6 +253,8 @@ class TopologicalGraph:
 
     def edge_class_size(self, a):
         return self.edge_sizes[self.edge_find(a)]
+
+    
 
     def copy(self):
         """Copy the graph, including its current resolution state."""
@@ -259,6 +277,13 @@ class TopologicalGraph:
     def component_count(self):
         """Return the number of components in the current resolved state."""
         return len({self.edge_find(e) for e in self.edge_set})
+
+
+    # ================================================================= #
+    #                                                                   #
+    #                        COMPUTING RESOLUTIONS                      #
+    #                                                                   #
+    # ================================================================= #
 
 
     def crossing_resolution(self, crossing_idx: int):
