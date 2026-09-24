@@ -66,6 +66,7 @@ def replace_first_crossing_with_vertex(graph):
 
 @pytest.mark.parametrize("name", EXPECTED_BRACKETS)
 def test_yokota_on_link_diagrams(name) -> None:
+    """Evaluate the Yokota invariant for each vertex-free fixture. It must equal the bracket times its mirrored polynomial."""
     bracket = sympify(EXPECTED_BRACKETS[name])
     expected = (bracket * bracket.subs(A, A**-1)).expand()
 
@@ -74,6 +75,7 @@ def test_yokota_on_link_diagrams(name) -> None:
 
 @pytest.mark.parametrize("name", EXPECTED_BRACKETS)
 def test_yokota_agrees_for_explicit_mirror_diagrams(name) -> None:
+    """Switch every crossing in each link diagram to build its mirror. The resulting invariant must implement A inversion."""
     graph = LINK_DICTIONARY[name]
     mirror = mirror_diagram(graph)
 
@@ -92,6 +94,7 @@ def test_yokota_agrees_for_explicit_mirror_diagrams(name) -> None:
     ],
 )
 def test_yokota_of_vertexized_link_diagram_agrees_with_mirror(name) -> None:
+    """Replace one crossing by a genuine four-valent vertex before mirroring. Mirror symmetry must also hold for graph diagrams."""
     graph = replace_first_crossing_with_vertex(LINK_DICTIONARY[name])
     mirror = mirror_diagram(graph)
 
@@ -102,15 +105,18 @@ def test_yokota_of_vertexized_link_diagram_agrees_with_mirror(name) -> None:
 
 
 def test_yokota_one_vertex_example() -> None:
+    """Evaluate a one-vertex graph whose resolutions are simple unlinks. The result must equal its closed-form Laurent polynomial."""
     first, second = edge("first"), edge("second")
     graph = TopologicalGraph([
         node("vertex", [first, first, second, second], "vertex"),
     ])
+    loop_value = -A**2 - A**-2
 
-    assert (graph.yokota() - (DELTA**3 - DELTA)).expand() == 0
+    assert (evaluated_yokota(graph) - (loop_value**3 - loop_value)).expand() == 0
 
 
 def test_yokota_uses_every_two_vertex_resolution() -> None:
+    """Enumerate all four resolutions of a two-vertex graph. Their brackets and combined Yokota value must match direct calculations."""
     segments = [edge(index) for index in range(4)]
     graph = TopologicalGraph([
         node(0, [segments[3], segments[1], segments[0], segments[2]], "vertex"),
@@ -121,13 +127,16 @@ def test_yokota_uses_every_two_vertex_resolution() -> None:
         graph.vertex_resolution(bits).bracket_polynomial()
         for bits in ("00", "01", "10", "11")
     ]
+    loop_value = -A**2 - A**-2
 
-    assert brackets == [DELTA, 1, 1, DELTA]
-    assert (graph.yokota() - (2*DELTA**4 - 4*DELTA**2 + 2)).expand() == 0
+    assert brackets == [loop_value, 1, 1, loop_value]
+    expected = 2*loop_value**4 - 4*loop_value**2 + 2
+    assert (evaluated_yokota(graph) - expected).expand() == 0
 
 
 def test_yokota_computation_does_not_mutate_graph() -> None:
-    graph = LINK_DICTIONARY["positive_t_3_4"]
+    """Evaluate the invariant on the L6a4 diagram and snapshot its state. The recursive computation must not mutate the fixture."""
+    graph = LINK_DICTIONARY["L6a4"]
     original_parents = graph.edge_parent.copy()
     original_sizes = graph.edge_sizes.copy()
     original_crossings = graph.crossing_list.copy()

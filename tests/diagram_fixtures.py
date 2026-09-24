@@ -45,7 +45,7 @@ LINK_DICTIONARY = {
         ([7, 4, 0, 6], False),
     ]),
 
-    # i.e. cinquefoil knot; Rolfsen
+    # i.e. Cinquefoil knot; Rolfsen
     "5_1": TopologicalGraph.from_node_spec([
         ([0, 1, 2, 3], True),
         ([4, 5, 2, 1], False),
@@ -60,7 +60,7 @@ LINK_DICTIONARY = {
         ([3, 2, 1, 0], False),
     ]),
 
-    # i.e. solomon knot; Thistlethwaite 
+    # i.e. Solomon knot; Thistlethwaite 
     "L4a1": TopologicalGraph.from_node_spec([
         ([0, 1, 2, 3], True),
         ([3, 2, 7, 6], True),
@@ -119,18 +119,18 @@ LINK_DICTIONARY = {
 
 EXPECTED_BRACKETS = {
     "unknot": 1,
-    "two_component_unlink": DELTA,
+    "two_component_unlink": -A**2 - A**-2,
 
     "3_1": A**7 - A**3 - A**-5,
     "4_1": A**8 - A**4 + 1 - A**-4 + A**-8,
-    "5_1": A**13 + A**9 + A**5 - A - A**-7,
+    "5_1": A**13 - A**9 + A**5 - A - A**-7,
     "L2a1": - A**4 - A**-4,
     "L4a1": -A**6 - A**-2 + A**-6 - A**-10,
     "L6a4": -A**12 + 3*A**8 - 2*A**4 + 4 - 2*A**-4 + 3*A**-8 - A**-12,
 
     "+_curl": -A**3,
     "-_curl": -A**-3,
-    "r2_unlink": DELTA,
+    "r2_unlink": -A**2 - A**-2,
 
     "+_r3_top_ou": A**-7 + A,
     "+_r3_bottom_uo": A**-7 + A,

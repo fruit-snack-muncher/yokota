@@ -334,7 +334,13 @@ class TopologicalGraph:
         
         A bitstring completely encodes the vertex resolutions of a graph, where
         bits are ordered in a way that respects node_list. The 0-bit corresponds
-        to a 0-tangle, while the 1-bit correspondings to an infinity-tangle.
+        to a 0-tangle, while the 1-bit correspondings to an infinity-tangle. 
+        
+        In more pictorial terms, remove a small neighborhood around each i-th vertex
+        in the i-th bit in the bitstring, counting the bits from the left of the
+        bitstring. For a 0-bit, replace the neighborhood with a 0-tangle (two hori-
+        zontal lines); for a 1-bit, replace the neighborhood with an infinity-tangle
+        (two vertical lines).
 
         The resolution does NOT modify the original TopologicalGraph, and instead
         creates a copy of the unresolved TopologicalGraph.
@@ -388,7 +394,7 @@ class TopologicalGraph:
         if self.crossing_number == 0:
             components = self.component_count()
 
-            return DELTA**(components-1)
+            return (-A**2 - A**-2)**(components-1)
 
         first, second = self.crossing_resolution(0)
 
