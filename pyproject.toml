@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["sympy>=1.13"]
+dependencies = ["matplotlib>=3.9", "sympy>=1.13"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]

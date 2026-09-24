@@ -1,6 +1,7 @@
 """Link diagrams used by the invariant regression tests."""
 
-from yokota import TopologicalGraph, edge, node, A, DELTA
+from sympy import Rational as r
+from yokota import TopologicalGraph, edge, node, A, T
 
 
 def _resolved_vertex_graph(incident_indices):
@@ -136,4 +137,26 @@ EXPECTED_BRACKETS = {
     "+_r3_bottom_uo": A**-7 + A,
     "-_r3_top_ou": A**7 + A**-1,
     "-_r3_bottom_uo": A**7 + A**-1
+}
+
+
+EXPECTED_JONES = {
+    "unknot": 1,
+    "two_component_unlink": -T**r(1, 2) - T**r(-1, 2),
+    
+    "3_1": - T**-4 + T**-3 + T**-1,
+    "4_1": T**2 + T**-2 - T - T**-1 + 1,
+    "5_1": - T**-7 + T**-6 - T**-5 + T**-4 + T**-2,
+    "L2a1": - T **r(-1, 2) - T**r(-5, 2),
+    "L4a1": - T**r(-9, 2) - T**r(-5, 2) + T**r(-3, 2) - T**r(-1, 2),
+    "L6a4": - T**3 - T**-3 + 3*T**2 + 3*T**-2 - 2*T - 2*T**-1 + 4,
+
+    "+_curl": 1,
+    "-_curl": 1,
+    "r2_unlink": -T**r(1, 2) - T**r(-1, 2),
+
+    "+_r3_top_ou": -T**r(-1, 2) - T**r(-5, 2),
+    "+_r3_bottom_uo": -T**r(-1, 2) - T**r(-5, 2),
+    "-_r3_top_ou": -T**r(-1, 2) - T**r(-5, 2),
+    "-_r3_bottom_uo": -T**r(-1, 2) - T**r(-5, 2)
 }

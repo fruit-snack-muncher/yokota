@@ -8,10 +8,14 @@ computing Kauffman bracket polynomials.
 An `edge` represents one segment of the diagram between consecutive crossings
 or graph vertices. Reuse the same `edge` object at the segment's two endpoints.
 A node's four incident segments are ordered `(NE, NW, SW, SE)`. This project
-uses the following crossing convention:
+uses the following over/under convention:
 
-- `True` is positive: the `NE-SW` strand passes over the `NW-SE` strand.
-- `False` is negative: the `NW-SE` strand passes over the `NE-SW` strand.
+- `True`: the `NE-SW` strand passes over the `NW-SE` strand.
+- `False`: the `NW-SE` strand passes over the `NE-SW` strand.
+
+These values do not specify oriented crossing signs. Writhe and the Jones
+polynomial additionally require an explicit orientation of every link
+component.
 
 `TopologicalGraph.from_node_spec()` constructs a closed graph diagram from
 indexed segment data. Every entry contains four indices in `(NE, NW, SW, SE)`

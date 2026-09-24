@@ -1,9 +1,9 @@
 from itertools import product
 
-from sympy import Matrix, kronecker_product, symbols
+from sympy import Matrix, Rational, expand, kronecker_product, symbols
 
 
-A, DELTA = symbols('A DELTA')
+A, T, DELTA = symbols('A, T, DELTA')
 M = Matrix([[DELTA, -1], [-1, DELTA]])
 
 
@@ -26,11 +26,11 @@ class node:
     vertex/crossing locally has incident edges at the NE, NW, SW, SE quadrants
     relative to the center, mirroring the four quadrants in R^2. As such, this
     representation is basically an extended *planar code* that captures the beha-
-    vior of vertices as well, where a notion of orientation is intrinsic to the
-    representation of a ndoe.
+    vior of vertices as well. It does not choose an orientation for any link
+    component.
     
-    "crossings" takes a boolean (or None). This encodes an orientation at any 
-    crossing, or specifies the node is a vertex.
+    "crossing" takes a boolean (or None). This encodes which strand passes over
+    at a crossing, or specifies that the node is a vertex.
      -> True: The NE-SW pair goes OVER the NW-SE pair.
      -> False: The opposite crossing.
      -> None: A vertex.
@@ -127,6 +127,14 @@ class TopologicalGraph:
     hope the implementation is reasonably clear. Docstrings have been added as 
     a result.
     """
+
+    OPPOSITE_PORT = (2, 3, 0, 1)
+    PORT_VECTOR = (
+        (1, 1),    # NE
+        (-1, 1),   # NW
+        (-1, -1),  # SW
+        (1, -1),   # SE
+    )
 
     # ================================================================= #
     #                                                                   #
@@ -383,6 +391,7 @@ class TopologicalGraph:
         Compute the bracket polynomial of a TopologicalGraph with no outlying
         vertices - i.e. a fully vertex-resolved graph, i.e. a link.
 
+        The result is returned as a fully expanded Laurent polynomial in A.
         Tested against many known examples.
         """
         if self.vertex_number > 0:
@@ -391,6 +400,11 @@ class TopologicalGraph:
                 f'Got {self.vertex_number} instead.'
             )
 
+        return expand(self._bracket_polynomial())
+
+    def _bracket_polynomial(self):
+        """Build the recursive bracket expression before final expansion."""
+
         if self.crossing_number == 0:
             components = self.component_count()
 
@@ -398,7 +412,143 @@ class TopologicalGraph:
 
         first, second = self.crossing_resolution(0)
 
-        return A * first.bracket_polynomial() + A**(-1) * second.bracket_polynomial()
+        return (
+            A * first._bracket_polynomial()
+            + A**(-1) * second._bracket_polynomial()
+        )
+
+
+    """
+    This method requires a choice of crossing, and a choice of outgoing edge, per component 
+    to begin assigning an orientation to a knot or link. This method essentially follows the 
+    edges to successive nodes until it reaches the same edge from before. At each crossing, 
+    this assigns directions for each of its two out-going edges. This done for each component
+    until every node gets this data.
+    
+    This is used to compute the writhe of a knot / link, to turn the bracket polynomial 
+    into a Jones polynomial.
+
+    The method returns a set of (int, int) pairs - (node_index, port_index). Each node_index
+    therefore receives two tuples, each containing a different port_index.
+    """
+    def _outgoing_ports(self, orientation):
+        """Propagate one outgoing port seed through each link component.
+
+        Seeds are ``(node_index, port_index)`` pairs, with ports ordered as
+        ``(NE, NW, SW, SE)``. Exactly one seed is required per component.
+        """
+        if any(n.node_type != "crossing" for n in self.node_list):
+            raise ValueError("Writhe requires a link with no graph vertices.")
+
+        endpoints = {}
+        for node_index, diagram_node in enumerate(self.node_list):
+            for port_index, incident_edge in enumerate(diagram_node.incident_edges):
+                endpoints.setdefault(incident_edge, []).append((node_index, port_index))
+
+        invalid = {edge: len(ports) for edge, ports in endpoints.items()
+                   if len(ports) != 2}
+        if invalid:
+            raise ValueError(
+                "Every edge must have exactly two endpoints to orient a link; "
+                f"got endpoint counts {invalid}."
+            )
+
+        mates = {}
+        for first, second in endpoints.values():
+            mates[first], mates[second] = second, first
+
+        seeds = tuple(tuple(seed) for seed in orientation)
+        if any(len(seed) != 2 or any(type(i) is not int for i in seed)
+               for seed in seeds):
+            raise TypeError(
+                "Each orientation seed must be an integer "
+                "(node_index, port_index) pair."
+            )
+
+        used, outgoing_ports = set(), set()
+        for seed in seeds:
+            if seed not in mates:
+                raise ValueError(f"{seed} is not a port in this diagram.")
+            if seed in used:
+                raise ValueError(
+                    f"{seed} belongs to an already oriented component."
+                )
+
+            outgoing = seed
+            while True:
+                outgoing_ports.add(outgoing)
+                incoming = mates[outgoing]
+                used.update((outgoing, incoming))
+                outgoing = (incoming[0], self.OPPOSITE_PORT[incoming[1]])
+                if outgoing == seed:
+                    break
+
+        if used != set(mates):
+            raise ValueError(
+                "orientation must contain exactly one outgoing port seed for "
+                "every link component."
+            )
+
+        return outgoing_ports
+    
+    """
+    Computes the writhe, with the same seed input data as _outgoing_ports.
+    Uses the geometry of the outgoing port indices for each crossing to compute
+    whether the crossing is + / - given the choice of orientation.
+    """
+    def writhe(self, orientation):
+        """Return the writhe for an explicitly oriented link diagram.
+
+        ``orientation`` supplies one outgoing ``(node_index, port_index)`` seed
+        per component, using port order ``(NE, NW, SW, SE)``. At a positive
+        crossing, rotating the outgoing edges upward makes the over-strand run
+        from SW to NE. Equivalently, the determinant of the over- and
+        under-strand outgoing tangent vectors is positive.
+        """
+        if self.vertex_number > 0:
+            raise ValueError("Writhe requires a link with no graph vertices.")
+        if self.crossing_number == 0:
+            return 0
+
+        outgoing_ports = self._outgoing_ports(orientation)
+        writhe = 0
+
+        for node_index, crossing in enumerate(self.node_list):
+            if crossing.crossing:
+                over_pair = (0, 2)
+                under_pair = (1, 3)
+            else:
+                over_pair = (1, 3)
+                under_pair = (0, 2)
+
+            over_port = next(
+                port for port in over_pair
+                if (node_index, port) in outgoing_ports
+            )
+            under_port = next(
+                port for port in under_pair
+                if (node_index, port) in outgoing_ports
+            )
+            over_x, over_y = self.PORT_VECTOR[over_port]
+            under_x, under_y = self.PORT_VECTOR[under_port]
+            determinant = over_x * under_y - over_y * under_x
+            writhe += 1 if determinant > 0 else -1
+
+        return writhe
+
+    def jones_polynomial(self, orientation):
+        """Return the Jones polynomial of an explicitly oriented link.
+
+        The Kauffman bracket is corrected by ``(-A**3)**(-writhe)`` and then
+        the exact substitution ``A = T**(-1/4)`` is applied.
+        """
+        writhe = self.writhe(orientation)
+        normalized_bracket = expand(
+            (-A**3) ** (-writhe) * self.bracket_polynomial()
+        )
+        return expand(
+            normalized_bracket.subs(A, T ** Rational(-1, 4))
+        )
 
 
     def yokota(self):

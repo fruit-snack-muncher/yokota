@@ -3,7 +3,7 @@
 from sympy import sympify
 
 from tests.diagram_fixtures import EXPECTED_BRACKETS, LINK_DICTIONARY
-from yokota import A, DELTA
+from yokota import A, DELTA, TopologicalGraph
 
 
 def evaluated_bracket(graph):
@@ -32,6 +32,24 @@ def test_two_component_unlink_bracket_polynomial_matches_expected() -> None:
     assert evaluated_bracket(
         LINK_DICTIONARY["two_component_unlink"]
     ) == evaluated_expected("two_component_unlink")
+
+
+def test_crossing_free_bracket_polynomial_is_fully_expanded() -> None:
+    """Compute a three-component unlink from a vertex resolution.
+
+    Its bracket must be an expanded Laurent sum, not a power of the loop value.
+    """
+    graph = TopologicalGraph.from_node_spec(
+        [
+            ([0, 1, 1, 0], None),
+            ([2, 2, 3, 3], None),
+        ]
+    ).vertex_resolution("00")
+
+    bracket = graph.bracket_polynomial()
+
+    assert bracket == A**4 + 2 + A**-4
+    assert bracket.is_Add
 
 
 def test_rolfsen_3_1_bracket_polynomial_matches_expected() -> None:

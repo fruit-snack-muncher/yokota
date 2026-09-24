@@ -1,11 +1,12 @@
 """The yokota package."""
 
-from .topological_graph import A, DELTA, TopologicalGraph, edge, node
+from .topological_graph import A, DELTA, T, TopologicalGraph, edge, node
 
 
 __all__ = [
     "A",
     "DELTA",
+    "T",
     "TopologicalGraph",
     "__version__",
     "edge",
