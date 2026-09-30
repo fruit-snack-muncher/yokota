@@ -303,12 +303,18 @@ class TopologicalGraphEditor:
             "Getting started",
             "1. Add crossings or vertices, then click to place them.\n"
             "2. Add > Edge: click two free quadrant handles.\n"
-            "3. Connect every handle, Validate, choose Bracket, Jones or Yokota, then Compute.\n\n"
-            "Jones: use Orient on each component; click again to reverse it.\n"
+            "3. Connect every handle and click Validate.\n"
+            "4. Choose Bracket, Jones or Yokota, then click Compute.\n\n"
+            "Jones: use Orient on each component.\n"
+            "Orient: click an oriented edge again to reverse its component.\n"
             "Yokota works for links and graphs with vertices, without orientation.\n\n"
-            "Select / move: drag nodes. Wheel: zoom. Middle-drag: pan.\n"
-            "Select / move: double-click a node or edge to relabel; used labels swap.\n"
-            "Delete: click a node or edge. Esc/right-click: cancel an edge.",
+            "Select / move: drag nodes.\n"
+            "Mouse wheel: zoom.\n"
+            "Middle-button drag: pan.\n"
+            "Select / move: double-click a node or edge to relabel.\n"
+            "Relabelling to a used label swaps the two labels.\n"
+            "Delete: click a node or edge.\n"
+            "Esc or right-click: cancel a pending edge.",
             parent=self.root,
         )
 
