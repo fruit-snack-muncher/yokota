@@ -1,6 +1,6 @@
 from itertools import product
 
-from sympy import Matrix, Rational, expand, kronecker_product, symbols
+from sympy import Add, Matrix, Rational, expand, kronecker_product, symbols
 
 
 A, T, DELTA = symbols('A, T, DELTA')
@@ -491,11 +491,7 @@ class TopologicalGraph:
 
         return outgoing_ports
     
-    """
-    Computes the writhe, with the same seed input data as _outgoing_ports.
-    Uses the geometry of the outgoing port indices for each crossing to compute
-    whether the crossing is + / - given the choice of orientation.
-    """
+
     def writhe(self, orientation):
         """Return the writhe for an explicitly oriented link diagram.
 
@@ -541,6 +537,10 @@ class TopologicalGraph:
 
         The Kauffman bracket is corrected by ``(-A**3)**(-writhe)`` and then
         the exact substitution ``A = T**(-1/4)`` is applied.
+
+        Note that the Jones polynomial of a single-component link (knot) is
+        independent of orientation choice, but this is not necessarily true
+        for links. The orientation for links is specified in diagram_fixtures.py
         """
         writhe = self.writhe(orientation)
         normalized_bracket = expand(
@@ -559,7 +559,8 @@ class TopologicalGraph:
         corresponding Kronecker power of ``M``. With no vertices, this reduces
         to the bracket times its image under ``A -> A**-1``.
 
-        A scalar SymPy expression is returned, rather than a 1-by-1 matrix.
+        Return an expanded Laurent sum in A, with DELTA evaluated as
+        -A**2 - A**-2 and terms stored in descending exponent order.
         """
         central_M = Matrix([[1]])
         for _ in range(self.vertex_number):
@@ -578,4 +579,8 @@ class TopologicalGraph:
         bracket_vector = Matrix([bracket_polynomials])
         mirror_bracket_vector = Matrix(mirror_bracket_polynomials)
         result = bracket_vector * central_M * mirror_bracket_vector
-        return result[0, 0]
+        polynomial = expand(result[0, 0].subs(DELTA, -A**2 - A**-2))
+        terms = sorted(Add.make_args(polynomial),
+                       key=lambda term: term.as_powers_dict().get(A, 0),
+                       reverse=True)
+        return Add(*terms, evaluate=False) if len(terms) > 1 else polynomial

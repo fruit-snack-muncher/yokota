@@ -8,6 +8,15 @@ from yokota import T
 from yokota.editor import TopologicalGraphEditor, signed_power_latex
 
 
+def test_laurent_output_orders_terms_and_keeps_coefficients_out_of_denominators():
+    """Expanded output orders negative degrees numerically and prints coefficients."""
+    A = symbols("A")
+    expression = (A**2 + A**-2)**2 + 3*A**-6
+    tex = signed_power_latex(expression)
+    assert tex == "A^{4} + 2 + A^{-4} + 3 A^{-6}"
+    MathTextParser("agg").parse(f"${tex}$", dpi=100)
+
+
 def test_editor_uses_signed_rational_powers_in_tex() -> None:
     """Negative powers stay attached to their variables instead of becoming fractions."""
     A, T = symbols("A T")

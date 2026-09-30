@@ -9,13 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from math import hypot
-import re
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, simpledialog, messagebox
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
-from sympy import latex
+from sympy import Add, expand, latex, sympify
 
 from .topological_graph import TopologicalGraph
 
@@ -30,28 +29,25 @@ QUADRANT_VECTORS = {
 
 
 def signed_power_latex(expression) -> str:
-    """Render powers without putting the variable in a denominator."""
-    tex = latex(expression, fold_frac_powers=True)
-    tex = re.sub(
-        r"\\frac\{1\}\{([A-Za-z][A-Za-z0-9_]*)\^\{([^{}]+)\}\}",
-        lambda match: f"{match.group(1)}^{{-{match.group(2)}}}",
-        tex,
-    )
-    tex = re.sub(
-        r"\\frac\{1\}\{\\sqrt\{([A-Za-z][A-Za-z0-9_]*)\}\}",
-        lambda match: f"{match.group(1)}^{{-1/2}}",
-        tex,
-    )
-    tex = re.sub(
-        r"\\frac\{1\}\{([A-Za-z][A-Za-z0-9_]*)\}",
-        lambda match: f"{match.group(1)}^{{-1}}",
-        tex,
-    )
-    return re.sub(
-        r"\\sqrt\{([A-Za-z][A-Za-z0-9_]*)\}",
-        lambda match: f"{match.group(1)}^{{1/2}}",
-        tex,
-    )
+    """Render expanded monomials in descending degree with signed exponents."""
+    expression = expand(sympify(expression))
+    variables = sorted(expression.free_symbols, key=str)
+    terms = sorted(Add.make_args(expression), key=lambda term: tuple(
+        term.as_powers_dict().get(v, 0) for v in variables), reverse=True)
+    output = ""
+    for term in terms:
+        coefficient, factors = term.as_coeff_Mul()
+        powers = factors.as_powers_dict()
+        body = " ".join(
+            latex(v) if powers[v] == 1 else f"{latex(v)}^{{{powers[v]}}}"
+            for v in variables if powers.get(v, 0) != 0
+        )
+        if abs(coefficient) != 1 or not body:
+            body = latex(abs(coefficient)) + (" " + body if body else "")
+        sign = "-" if coefficient < 0 else "+"
+        output += (("-" if coefficient < 0 else "") if not output
+                   else f" {sign} ") + body
+    return output
 
 
 @dataclass
@@ -98,6 +94,8 @@ class TopologicalGraphEditor:
 
         self.nodes: dict[int, EditorNode] = {}
         self.edges: dict[int, EditorEdge] = {}
+        self.orientation_seeds = []
+        self.edge_directions = {}
         self.next_node_id = 0
         self.next_edge_id = 0
 
@@ -128,7 +126,11 @@ class TopologicalGraphEditor:
         toolbar = ttk.Frame(self.root, padding=6)
         toolbar.pack(fill=tk.X)
 
-        tools = (("Select / move", "select"), ("Delete", "delete"))
+        help_button = ttk.Button(toolbar, text="Help", command=self._show_help)
+        help_button.pack(side=tk.RIGHT, padx=2)
+
+        tools = (("Select / move", "select"), ("Delete", "delete"),
+                 ("Orient", "orient"))
         for label, value in tools:
             ttk.Radiobutton(
                 toolbar,
@@ -164,7 +166,7 @@ class TopologicalGraphEditor:
         self.invariant_menu = ttk.Combobox(
             toolbar,
             textvariable=self.invariant_choice,
-            values=("Bracket polynomial", "Jones polynomial"),
+            values=("Bracket polynomial", "Jones polynomial", "Yokota invariant"),
             state="readonly",
             width=19,
         )
@@ -191,13 +193,19 @@ class TopologicalGraphEditor:
             side=tk.LEFT, padx=(4, 0)
         )
 
-        body = ttk.Panedwindow(self.root, orient=tk.HORIZONTAL)
+        body = tk.PanedWindow(
+            self.root, orient=tk.HORIZONTAL, sashwidth=6,
+            borderwidth=0, opaqueresize=True,
+        )
         body.pack(fill=tk.BOTH, expand=True)
 
         canvas_frame = ttk.Frame(body)
         preview_frame = ttk.Frame(body, padding=(8, 4))
-        body.add(canvas_frame, weight=4)
-        body.add(preview_frame, weight=1)
+        body.add(canvas_frame, stretch="always", minsize=0)
+        body.add(preview_frame, stretch="never", minsize=1)
+        self.body = body
+        self.preview_frame = preview_frame
+        self.root.bind("<Configure>", self._resize_preview_minimum, add="+")
 
         self.canvas = tk.Canvas(
             canvas_frame,
@@ -208,6 +216,7 @@ class TopologicalGraphEditor:
         canvas_frame.columnconfigure(0, weight=1)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.canvas.bind("<Button-1>", self._on_click)
+        self.canvas.bind("<Double-Button-1>", self._on_double_click)
         self.canvas.bind("<B1-Motion>", self._on_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_release)
         self.canvas.bind("<Button-3>", lambda _event: self._cancel_edge())
@@ -267,7 +276,7 @@ class TopologicalGraphEditor:
         self.preview = tk.Text(
             preview_frame,
             width=35,
-            wrap=tk.NONE,
+            wrap=tk.WORD,
             font=("TkFixedFont", 10),
             state=tk.DISABLED,
         )
@@ -281,6 +290,27 @@ class TopologicalGraphEditor:
             relief=tk.SUNKEN,
         )
         status_bar.pack(fill=tk.X)
+
+    def _resize_preview_minimum(self, event) -> None:
+        """Keep the preview visible without reserving more than one sixth."""
+        if event.widget is self.root:
+            minimum = max(1, min(160, event.width // 6))
+            self.body.paneconfigure(self.preview_frame, minsize=minimum)
+
+    def _show_help(self) -> None:
+        """Show a compact introduction to drawing and computing invariants."""
+        messagebox.showinfo(
+            "Getting started",
+            "1. Add crossings or vertices, then click to place them.\n"
+            "2. Add > Edge: click two free quadrant handles.\n"
+            "3. Connect every handle, Validate, choose Bracket, Jones or Yokota, then Compute.\n\n"
+            "Jones: use Orient on each component; click again to reverse it.\n"
+            "Yokota works for links and graphs with vertices, without orientation.\n\n"
+            "Select / move: drag nodes. Wheel: zoom. Middle-drag: pan.\n"
+            "Select / move: double-click a node or edge to relabel; used labels swap.\n"
+            "Delete: click a node or edge. Esc/right-click: cancel an edge.",
+            parent=self.root,
+        )
 
     def _bind_shortcuts(self) -> None:
         shortcuts = {
@@ -396,6 +426,7 @@ class TopologicalGraphEditor:
             "vertex": "Click to add a four-valent graph vertex.",
             "edge": "Click two unused quadrant handles to connect them.",
             "delete": "Click a node or edge to delete it.",
+            "orient": "Click an edge to orient its component; click again to reverse it.",
         }
         self.status.set(descriptions[self.mode.get()])
         self.redraw()
@@ -410,8 +441,40 @@ class TopologicalGraphEditor:
             self._choose_edge_port(world_x, world_y)
         elif mode == "delete":
             self._delete_at(world_x, world_y, event.x, event.y)
+        elif mode == "orient":
+            if any(n.crossing is None for n in self.nodes.values()):
+                self.status.set("Orientation requires crossings only.")
+                return
+            for item in reversed(self.canvas.find_overlapping(
+                event.x - 6, event.y - 6, event.x + 6, event.y + 6
+            )):
+                for tag in self.canvas.gettags(item):
+                    if tag.startswith("edge:"):
+                        self._orient_component(int(tag.split(":")[1]))
+                        self.redraw((self.current_routes, self.unrouted_edges))
+                        return
         else:
             self._begin_selection(world_x, world_y)
+
+    def _on_double_click(self, event: tk.Event):
+        """Relabel in selection mode, without triggering another tool's action."""
+        if self.mode.get() != "select":
+            return "break"
+        self.drag_offset = self.drag_origin = None
+        self.drag_moved = False
+        world_x, world_y = self._screen_to_world(event.x, event.y)
+        node_id = self._node_at(world_x, world_y)
+        if node_id is not None:
+            self._prompt_relabel("node", node_id)
+            return "break"
+        for item in reversed(self.canvas.find_overlapping(
+            event.x - 6, event.y - 6, event.x + 6, event.y + 6
+        )):
+            for tag in self.canvas.gettags(item):
+                if tag.startswith("edge:"):
+                    self._prompt_relabel("edge", int(tag.split(":")[1]))
+                    return "break"
+        return "break"
 
     def _on_drag(self, event: tk.Event) -> None:
         if self.mode.get() != "select" or self.selected_node is None:
@@ -621,6 +684,8 @@ class TopologicalGraphEditor:
     def clear(self) -> None:
         self.nodes.clear()
         self.edges.clear()
+        self.orientation_seeds = []
+        self.edge_directions = {}
         self.next_node_id = 0
         self.next_edge_id = 0
         self.pending_port = None
@@ -656,12 +721,17 @@ class TopologicalGraphEditor:
                         "Jones polynomial requires a knot or link diagram "
                         "without graph vertices"
                     )
-                result = graph.jones_polynomial(self._orientation_seeds(graph))
+                self._sync_orientations()
+                if len(self.edge_directions) != len(self.edges):
+                    raise ValueError("use Orient to orient every link component")
+                result = graph.jones_polynomial(self._current_orientation())
                 name = "Jones polynomial"
-            elif graph.vertex_number:
+            elif self.invariant_choice.get() == "Yokota invariant":
                 result = graph.yokota()
                 name = "Yokota invariant"
             else:
+                if graph.vertex_number:
+                    raise ValueError("choose Yokota invariant for graphs with vertices")
                 result = graph.bracket_polynomial()
                 name = "Bracket polynomial"
         except (TypeError, ValueError) as error:
@@ -759,6 +829,7 @@ class TopologicalGraphEditor:
         ]
         | None = None,
     ) -> None:
+        self._sync_orientations()
         self.canvas.delete("all")
         if route_result is None:
             route_result = self._compute_routes()
@@ -1030,6 +1101,31 @@ class TopologicalGraphEditor:
             joinstyle=tk.ROUND,
             tags=(f"edge:{edge.identifier}", "edge"),
         )
+        if edge.identifier in self.edge_directions:
+            lengths = [hypot(b[0] - a[0], b[1] - a[1])
+                       for a, b in zip(screen_points, screen_points[1:])]
+            remaining = sum(lengths) / 2
+            for a, b, length in zip(screen_points, screen_points[1:], lengths):
+                if length == 0:
+                    continue
+                if remaining > length:
+                    remaining -= length
+                    continue
+                dx, dy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+                x, y = a[0] + remaining * dx, a[1] + remaining * dy
+                if self.edge_directions[edge.identifier] != edge.first:
+                    dx, dy = -dx, -dy
+                size = max(4, 7 * scale)
+                self.canvas.create_polygon(
+                    x + size * dx, y + size * dy,
+                    x - size * dx - size * dy / 2,
+                    y - size * dy + size * dx / 2,
+                    x - size * dx + size * dy / 2,
+                    y - size * dy - size * dx / 2,
+                    fill="#355f7c",
+                    tags=(f"edge:{edge.identifier}", "edge"),
+                )
+                break
         middle = screen_points[len(screen_points) // 2]
         self.canvas.create_text(
             middle[0] + max(4, 7 * scale),
@@ -1177,7 +1273,8 @@ class TopologicalGraphEditor:
         edge_indices = {
             edge_id: index for index, edge_id in enumerate(sorted(self.edges))
         }
-        lines = ["["]
+        lines = [f"# Node labels in row order: {sorted(self.nodes)!r}",
+                 f"# Edge label -> spec index: {edge_indices!r}", "["]
         for node_id in sorted(self.nodes):
             node = self.nodes[node_id]
             indices = [
@@ -1186,11 +1283,121 @@ class TopologicalGraphEditor:
             ]
             lines.append(f"    ({indices!r}, {node.crossing!r}),")
         lines.append("]")
+        lines.append("\n# Orientation is only available for knots and links (no vertices).")
+        lines.append("# Outgoing seeds: (node_spec index, NE/NW/SW/SE index)")
+        lines.append(f"orientation = {self._current_orientation()!r}")
         text = "\n".join(lines)
         self.preview.configure(state=tk.NORMAL)
         self.preview.delete("1.0", tk.END)
         self.preview.insert("1.0", text)
         self.preview.configure(state=tk.DISABLED)
+
+    def _prompt_relabel(self, kind, old):
+        """Ask for a numeric label and refresh the diagram without rerouting."""
+        new = simpledialog.askinteger(
+            "Relabel " + kind, f"New label for {kind} {old}:",
+            initialvalue=old, minvalue=0, parent=self.root,
+        )
+        if new is None:
+            return
+        try:
+            self._relabel(kind, old, new)
+        except ValueError as error:
+            self.status.set(str(error))
+            return
+        self.redraw((self.current_routes, self.unrouted_edges))
+        self.status.set(f"Relabelled {kind} {old} to {new}.")
+
+    def _relabel(self, kind, old, new):
+        """Rename or swap identifiers and references, preserving topology and routes."""
+        if kind not in ("node", "edge"):
+            raise ValueError("Expected node or edge.")
+        objects = self.nodes if kind == "node" else self.edges
+        if type(new) is not int or new < 0:
+            raise ValueError("Labels must be non-negative integers.")
+        if old == new:
+            return
+        labels = {old: new}
+        if new in objects:
+            labels[new] = old
+        renamed_objects = {labels.get(i, i): obj for i, obj in objects.items()}
+        for identifier, obj in renamed_objects.items():
+            obj.identifier = identifier
+        objects.clear()
+        objects.update(renamed_objects)
+        if kind == "node":
+            def renamed(port):
+                return (labels.get(port[0], port[0]), port[1]) if port is not None else None
+            for edge in self.edges.values():
+                edge.first, edge.second = renamed(edge.first), renamed(edge.second)
+            self.orientation_seeds = [renamed(p) for p in self.orientation_seeds]
+            self.pending_port = renamed(self.pending_port)
+            self.selected_node = labels.get(self.selected_node, self.selected_node)
+            self.next_node_id = max(self.next_node_id, new + 1)
+        else:
+            for node in self.nodes.values():
+                node.ports = {q: labels.get(e, e) for q, e in node.ports.items()}
+            self.current_routes = {labels.get(i, i): route
+                                   for i, route in self.current_routes.items()}
+            self.unrouted_edges = [labels.get(e, e) for e in self.unrouted_edges]
+            self.next_edge_id = max(self.next_edge_id, new + 1)
+        self._sync_orientations()
+
+    def _current_orientation(self):
+        """Translate current editor seeds into the displayed node_spec indices."""
+        indices = {node_id: i for i, node_id in enumerate(sorted(self.nodes))}
+        return [(indices[n], QUADRANTS.index(q))
+                for n, q in getattr(self, "orientation_seeds", [])]
+
+    def _propagate_orientation(self, seed):
+        """Force directions along both sides of a strand, including open strands."""
+        pending = [(seed, True)]
+        ports, directions = {}, {}
+        while pending:
+            port, outgoing = pending.pop()
+            if port in ports:
+                if ports[port] != outgoing:
+                    raise ValueError("Inconsistent strand orientation")
+                continue
+            ports[port] = outgoing
+            node_id, quadrant = port
+            node = self.nodes[node_id]
+            opposite = QUADRANTS[(QUADRANTS.index(quadrant) + 2) % 4]
+            pending.append(((node_id, opposite), not outgoing))
+            edge_id = node.ports[quadrant]
+            if edge_id is None:
+                continue
+            edge = self.edges[edge_id]
+            other = edge.second if edge.first == port else edge.first
+            directions[edge_id] = port if outgoing else other
+            pending.append((other, not outgoing))
+        return directions
+
+    def _sync_orientations(self):
+        """Recompute forced directions after edits; newest seed wins on merges."""
+        seeds, directions = [], {}
+        if not any(n.crossing is None for n in self.nodes.values()):
+            for seed in reversed(getattr(self, "orientation_seeds", [])):
+                n, q = seed
+                if n not in self.nodes or self.nodes[n].ports[q] is None:
+                    continue
+                component = self._propagate_orientation(seed)
+                if directions.keys() & component.keys():
+                    continue
+                seeds.append(seed)
+                directions.update(component)
+        self.orientation_seeds = list(reversed(seeds))
+        self.edge_directions = directions
+
+    def _orient_component(self, edge_id):
+        """Seed an edge or reverse its entire already oriented strand component."""
+        self._sync_orientations()
+        edge = self.edges[edge_id]
+        current = self.edge_directions.get(edge_id)
+        seed = edge.second if current == edge.first else edge.first
+        self.orientation_seeds.append(seed)
+        self._sync_orientations()
+        self.status.set("Component orientation updated; arrows and seeds show the current direction.")
 
     def _node_at(self, x: float, y: float) -> int | None:
         hit_radius = (self.NODE_RADIUS + 8) / getattr(

@@ -16,6 +16,20 @@ def evaluated_yokota(graph):
     ).expand()
 
 
+def test_yokota_returns_expanded_ordered_laurent_monomials():
+    """A vertex graph must return A-only monomials with descending exponents."""
+    graph = TopologicalGraph.from_node_spec([([0, 0, 1, 1], None)])
+    result = graph.yokota()
+    assert result.free_symbols == {A}
+    assert (result - (-A**6 - 2*A**2 - 2*A**-2 - A**-6)).expand() == 0
+    exponents = []
+    for term in result.args:
+        coefficient, exponent = term.as_coeff_exponent(A)
+        assert coefficient.is_Integer
+        exponents.append(exponent)
+    assert exponents == [6, 2, -2, -6]
+
+
 def mirror_diagram(graph):
     """Return a copy with every classical crossing switched."""
     mirrored = graph.copy()

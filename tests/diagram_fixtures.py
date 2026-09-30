@@ -79,7 +79,6 @@ LINK_DICTIONARY = {
         ([7, 9, 11, 2], False),
     ]),
 
-
     # Test r1 on the unknot with positive/negative crossings.
     "+_curl": TopologicalGraph.from_node_spec([
         ([1, 0, 0, 1], True),
@@ -137,6 +136,26 @@ EXPECTED_BRACKETS = {
     "+_r3_bottom_uo": A**-7 + A,
     "-_r3_top_ou": A**7 + A**-1,
     "-_r3_bottom_uo": A**7 + A**-1
+}
+
+# One outgoing (node index, port index) seed per oriented component.
+# Really only truly relevant for Jones polynomials of links.
+ORIENTATIONS = {
+    "unknot": [],
+    "two_component_unlink": [],
+    "3_1": [(0, 2)],
+    "4_1": [(0, 2)],
+    "5_1": [(0, 2)],
+    "L2a1": [(0, 2), (0, 3)],
+    "L4a1": [(0, 1), (3, 1)],
+    "L6a4": [(0, 1), (1, 2), (4, 3)],
+    "+_curl": [(0, 2)],
+    "-_curl": [(0, 2)],
+    "r2_unlink": [(0, 2), (0, 3)],
+    "+_r3_top_ou": [(0, 1), (1, 2)],
+    "+_r3_bottom_uo": [(0, 1), (1, 1)],
+    "-_r3_top_ou": [(0, 1), (1, 1)],
+    "-_r3_bottom_uo": [(0, 1), (1, 2)],
 }
 
 

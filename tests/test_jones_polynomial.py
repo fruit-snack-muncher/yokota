@@ -3,27 +3,8 @@
 import pytest
 from sympy import Rational
 
-from tests.diagram_fixtures import EXPECTED_JONES, LINK_DICTIONARY
+from tests.diagram_fixtures import EXPECTED_JONES, LINK_DICTIONARY, ORIENTATIONS
 from yokota import T, TopologicalGraph
-
-
-ORIENTATIONS = {
-    "unknot": [],
-    "two_component_unlink": [],
-    "3_1": [(0, 2)],
-    "4_1": [(0, 2)],
-    "5_1": [(0, 2)],
-    "L2a1": [(0, 2), (0, 3)],
-    "L4a1": [(0, 1), (3, 1)],
-    "L6a4": [(0, 1), (1, 2), (4, 3)],
-    "+_curl": [(0, 2)],
-    "-_curl": [(0, 2)],
-    "r2_unlink": [(0, 2), (0, 3)],
-    "+_r3_top_ou": [(0, 1), (1, 2)],
-    "+_r3_bottom_uo": [(0, 1), (1, 1)],
-    "-_r3_top_ou": [(0, 1), (1, 1)],
-    "-_r3_bottom_uo": [(0, 1), (1, 2)],
-}
 
 
 def expected_jones(name):
