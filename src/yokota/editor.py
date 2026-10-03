@@ -166,7 +166,12 @@ class TopologicalGraphEditor:
         self.invariant_menu = ttk.Combobox(
             toolbar,
             textvariable=self.invariant_choice,
-            values=("Bracket polynomial", "Jones polynomial", "Yokota invariant"),
+            values=(
+                "Bracket polynomial",
+                "Jones polynomial",
+                "HOMFLYPT polynomial",
+                "Yokota invariant",
+            ),
             state="readonly",
             width=19,
         )
@@ -304,8 +309,8 @@ class TopologicalGraphEditor:
             "1. Add crossings or vertices, then click to place them.\n"
             "2. Add > Edge: click two free quadrant handles.\n"
             "3. Connect every handle and click Validate.\n"
-            "4. Choose Bracket, Jones or Yokota, then click Compute.\n\n"
-            "Jones: use Orient on each component.\n"
+            "4. Choose Bracket, Jones, HOMFLYPT or Yokota, then click Compute.\n\n"
+            "Jones/HOMFLYPT: use Orient on each component.\n"
             "Orient: click an oriented edge again to reverse its component.\n"
             "Yokota works for links and graphs with vertices, without orientation.\n\n"
             "Select / move: drag nodes.\n"
@@ -721,18 +726,24 @@ class TopologicalGraphEditor:
     def compute(self) -> None:
         try:
             graph, _node_spec = self._compile_graph()
-            if self.invariant_choice.get() == "Jones polynomial":
+            invariant = self.invariant_choice.get()
+            if invariant in ("Jones polynomial", "HOMFLYPT polynomial"):
                 if graph.vertex_number:
                     raise ValueError(
-                        "Jones polynomial requires a knot or link diagram "
+                        f"{invariant} requires a knot or link diagram "
                         "without graph vertices"
                     )
                 self._sync_orientations()
                 if len(self.edge_directions) != len(self.edges):
                     raise ValueError("use Orient to orient every link component")
-                result = graph.jones_polynomial(self._current_orientation())
-                name = "Jones polynomial"
-            elif self.invariant_choice.get() == "Yokota invariant":
+                orientation = self._current_orientation()
+                if invariant == "Jones polynomial":
+                    result = graph.jones_polynomial(orientation)
+                else:
+                    graph.assign_planar_code(orientation)
+                    result = graph.homflypt()
+                name = invariant
+            elif invariant == "Yokota invariant":
                 result = graph.yokota()
                 name = "Yokota invariant"
             else:

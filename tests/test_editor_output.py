@@ -1,9 +1,15 @@
 """Tests for rendered mathematical output in the diagram editor."""
 
+from types import SimpleNamespace
+
 from matplotlib.mathtext import MathTextParser
 from sympy import Rational, symbols
 
-from tests.diagram_fixtures import LINK_DICTIONARY
+from tests.diagram_fixtures import (
+    EXPECTED_HOMFLYPT,
+    LINK_DICTIONARY,
+    ORIENTATIONS,
+)
 from yokota import T
 from yokota.editor import TopologicalGraphEditor, signed_power_latex
 
@@ -38,6 +44,28 @@ def test_editor_orientation_seeds_match_fixture_jones_values() -> None:
 
     assert len(seeds) == 2
     assert graph.jones_polynomial(seeds) == -T**Rational(-1, 2) - T**Rational(-5, 2)
+
+
+def test_editor_computes_homflypt_after_orientation() -> None:
+    """Route the selected component orientation through planar-code assignment."""
+    editor = object.__new__(TopologicalGraphEditor)
+    graph = LINK_DICTIONARY["3_1"].copy()
+    rendered = []
+    statuses = []
+    editor.invariant_choice = SimpleNamespace(get=lambda: "HOMFLYPT polynomial")
+    editor.edges = {edge.label: edge for edge in graph.edge_set}
+    editor.edge_directions = editor.edges.copy()
+    editor.status = SimpleNamespace(set=statuses.append)
+    editor._compile_graph = lambda: (graph, None)
+    editor._sync_orientations = lambda: None
+    editor._current_orientation = lambda: ORIENTATIONS["3_1"]
+    editor._write_terminal = lambda *args, **kwargs: None
+    editor._render_formula = rendered.append
+
+    editor.compute()
+
+    assert statuses[-1] == "Computed homflypt polynomial."
+    assert rendered == [EXPECTED_HOMFLYPT["3_1"]]
 
 
 def test_fixture_invariants_render_as_typeset_math() -> None:

@@ -1,7 +1,7 @@
 """Link diagrams used by the invariant regression tests."""
 
 from sympy import Rational as r
-from yokota import TopologicalGraph, edge, node, A, T
+from yokota import TopologicalGraph, edge, node, A, T, Z
 
 
 def _resolved_vertex_graph(incident_indices):
@@ -114,6 +114,12 @@ LINK_DICTIONARY = {
         ([3, 1, 5, 4], False),
         ([2, 3, 4, 5], False),
     ]),
+
+    # For the Yokota invariant: twisting two edges at a vertex.
+    "r5": TopologicalGraph.from_node_spec([
+        ([1, 0, 0, 2], None),
+        ([3, 1, 2, 3], True),
+    ])
 }
 
 
@@ -156,6 +162,7 @@ ORIENTATIONS = {
     "+_r3_bottom_uo": [(0, 1), (1, 1)],
     "-_r3_top_ou": [(0, 1), (1, 1)],
     "-_r3_bottom_uo": [(0, 1), (1, 2)],
+
 }
 
 
@@ -178,4 +185,22 @@ EXPECTED_JONES = {
     "+_r3_bottom_uo": -T**r(-1, 2) - T**r(-5, 2),
     "-_r3_top_ou": -T**r(-1, 2) - T**r(-5, 2),
     "-_r3_bottom_uo": -T**r(-1, 2) - T**r(-5, 2)
+}
+
+
+# Knot Atlas entries from the Rolfsen table, using its a-z normalization:
+# https://katlas.org/wiki/3_1
+# https://katlas.org/wiki/4_1
+# https://katlas.org/wiki/5_1
+EXPECTED_HOMFLYPT = {
+    "unknot": 1,
+    "3_1": -A**4 + A**2 * Z**2 + 2 * A**2,
+    "4_1": A**2 + A**-2 - Z**2 - 1,
+    "5_1": -A**6 * Z**2 - 2 * A**6 + A**4 * Z**4
+           + 4 * A**4 * Z**2 + 3 * A**4,
+}
+
+
+EXPECTED_YOKOTA = {
+    "r5": -A**6 - 2 * A**2 - 2 * A**-2 - A**-6
 }

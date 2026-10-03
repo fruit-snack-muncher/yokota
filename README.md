@@ -74,6 +74,11 @@ equivalence classes are the components of the resolved diagram.
   and substitutes `A = T**(-1/4)`. It returns an expanded Laurent expression
   in `T`, allowing half-integer exponents for links. Component orientations
   matter for links; reversing a knot's sole orientation does not change it.
+- `homflypt()` uses an assigned planar code and the Knot Atlas convention
+  `A*P(L+) - A**-1*P(L-) = Z*P(L0)`, with the unknot normalized to `1`.
+  Named-knot values are checked against the Rolfsen table. Link values have
+  not yet been independently verified because relative component orientation
+  can change the polynomial.
 - `yokota()` computes the graph invariant from all binary vertex resolutions
   and their mirror brackets, returning expanded Laurent monomials in `A`
   in descending degree order, with `DELTA` evaluated. For vertex-free links it gives the bracket
@@ -112,13 +117,14 @@ After installation, launch from the repository with:
    segments. Connect every handle before computing; **Validate** reports
    missing connections and routing problems. Esc or right-click cancels a
    pending edge.
-3. For Jones computation on a crossing-only diagram, select **Orient**
+3. For Jones or HOMFLYPT computation on a crossing-only diagram, select **Orient**
    and click one edge on each component. Arrows in the middle of the edges
    show the forced directions along each strand component. Clicking an
    oriented edge reverses its entire component and replaces its seed.
-4. Select **Bracket polynomial**, **Jones polynomial**, or **Yokota invariant**,
-   then **Compute**. Bracket and Jones require crossings only; Yokota supports
-   both links and graphs with vertices and needs no orientation.
+4. Select **Bracket polynomial**, **Jones polynomial**, **HOMFLYPT polynomial**,
+   or **Yokota invariant**, then **Compute**. Bracket, Jones, and HOMFLYPT
+   require crossings only; Jones and HOMFLYPT also require orientation. Yokota
+   supports both links and graphs with vertices and needs no orientation.
    The bottom panel displays typeset output and copyable TeX,
    with negative powers rather than variables in denominators.
 

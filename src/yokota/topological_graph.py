@@ -3,7 +3,9 @@ from itertools import product
 from sympy import Add, Matrix, Rational, expand, kronecker_product, symbols
 
 
-A, T, DELTA = symbols('A, T, DELTA')
+A, T, Z, DELTA = symbols('A, T, Z, DELTA')
+HOMFLY_UNLINK = (A - A**-1) / Z
+
 M = Matrix([[DELTA, -1], [-1, DELTA]])
 
 
@@ -158,6 +160,8 @@ class TopologicalGraph:
         self.edge_parent = {e: e for e in self.edge_set}
         self.edge_sizes = {e: 1 for e in self.edge_set}
 
+        self.planar_code = {}
+
     @classmethod
     def from_node_spec(cls, node_spec):
         """Build a closed graph diagram from indexed node data.
@@ -279,6 +283,13 @@ class TopologicalGraph:
 
         new.crossing_list = self.crossing_list.copy()
         new.crossing_number = self.crossing_number
+        new.planar_code = {
+            label: {
+                "strands": entry["strands"].copy(),
+                "sign": entry["sign"],
+            }
+            for label, entry in self.planar_code.items()
+        }
 
         return new
 
@@ -286,6 +297,160 @@ class TopologicalGraph:
         """Return the number of components in the current resolved state."""
         return len({self.edge_find(e) for e in self.edge_set})
 
+
+    # ================================================================= #
+    #                                                                   #
+    #                        PLANAR CODES (PROPER)                      #
+    #                                                                   #
+    # ================================================================= #
+
+    def assign_planar_code(self, orientation):
+        """Assign the oriented planar code and return it.
+
+        ``orientation`` contains one outgoing ``(node_index, port_index)`` seed
+        for each link component.  At every crossing, the local picture is
+        rotated until its two outgoing strands occupy the NE and NW ports.  The
+        four segment labels are then recorded in ``(NE, NW, SW, SE)`` order,
+        keyed by the crossing label.  Each entry also stores an explicit
+        Boolean sign: ``True`` when the normalized NE strand is the
+        over-strand, and ``False`` when the normalized NW strand is the
+        over-strand.
+
+        This representation is defined only for links: graph vertices do not
+        have an over-/under-crossing or an induced crossing sign.
+        """
+        if self.vertex_number:
+            raise ValueError(
+                "Planar code assignment requires a link with no graph vertices."
+            )
+
+        crossing_labels = [crossing.label for crossing in self.crossing_list]
+        try:
+            labels_are_unique = len(set(crossing_labels)) == len(crossing_labels)
+        except TypeError as error:
+            raise TypeError("Crossing labels must be hashable.") from error
+        if not labels_are_unique:
+            raise ValueError("Crossing labels must be unique.")
+
+        outgoing_ports = self._outgoing_ports(orientation)
+        planar_code = {}
+
+        for node_index, crossing in enumerate(self.node_list):
+            first_port = next((port for port in range(4)
+                               if (node_index, port) in outgoing_ports
+                               and (node_index, (port + 1) % 4) in outgoing_ports),
+                               None,
+            )
+
+            if first_port is None:
+                raise RuntimeError(
+                    f"Could not place the outgoing strands of crossing "
+                    f"{crossing.label!r} in the NE and NW positions."
+                )
+
+            ports = tuple((first_port + offset) % 4 for offset in range(4))
+            over_ports = (0, 2) if crossing.crossing else (1, 3)
+            planar_code[crossing.label] = {
+                "strands": [
+                    crossing.incident_edges[port].label for port in ports
+                ],
+                "sign": first_port in over_ports,
+            }
+
+        self.planar_code = planar_code
+        return self.planar_code
+
+    def crossing_swap(self, crossing):
+        """Return a new graph with one oriented crossing swapped.
+
+        ``crossing`` is a crossing label already present in the assigned planar
+        code.  The returned graph has both the crossing's over/under choice and
+        its explicit planar-code sign flipped.  Its normalized
+        ``(NE, NW, SW, SE)`` strand order remains fixed, and this graph is not
+        modified.
+
+        A planar code cannot be created here without silently choosing an
+        orientation, so callers must first use ``assign_planar_code`` with one
+        explicit seed per link component.
+        """
+        if not self.planar_code:
+            raise ValueError(
+                "Assign a planar code with an explicit orientation before "
+                "swapping a crossing."
+            )
+        try:
+            self.planar_code[crossing]
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                f"{crossing!r} is not a crossing in self.planar_code."
+            ) from error
+
+        node_index, target_crossing = next(
+            (index, diagram_node)
+            for index, diagram_node in enumerate(self.node_list)
+            if diagram_node.label == crossing
+        )
+        swapped_crossing = node(
+            target_crossing.label,
+            target_crossing.incident_edges,
+            "crossing",
+            not target_crossing.crossing,
+        )
+
+        swapped_graph = self.copy()
+        swapped_nodes = list(swapped_graph.node_list)
+        swapped_nodes[node_index] = swapped_crossing
+        swapped_graph.node_list = tuple(swapped_nodes)
+        swapped_graph.crossing_list = [
+            swapped_crossing if item is target_crossing else item
+            for item in swapped_graph.crossing_list
+        ]
+        swapped_graph.planar_code[crossing]["sign"] = not (
+            swapped_graph.planar_code[crossing]["sign"]
+        )
+        return swapped_graph
+
+    def zero_crossing_resolution(self, crossing):
+        """Replace an oriented crossing locally with strands facing
+        vertically upwards. Create a new TopologicalGraph object
+        associated with this method."""
+        if not self.planar_code:
+            raise ValueError(
+                "Assign a planar code with an explicit orientation before "
+                "resolving a crossing."
+            )
+        try:
+            strand_labels = self.planar_code[crossing]["strands"]
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                f"{crossing!r} is not a crossing in self.planar_code."
+            ) from error
+
+        target_crossing = next(
+            diagram_node
+            for diagram_node in self.crossing_list
+            if diagram_node.label == crossing
+        )
+        incident_edges = target_crossing.incident_edges
+        first_port = next(
+            port
+            for port in range(4)
+            if all(
+                incident_edges[(port + offset) % 4].label == strand_labels[offset]
+                for offset in range(4)
+            )
+        )
+        strands = tuple(
+            incident_edges[(first_port + offset) % 4] for offset in range(4)
+        )
+
+        resolved_graph = self.copy()
+        resolved_graph.edge_union(strands[2], strands[1])
+        resolved_graph.edge_union(strands[3], strands[0])
+        resolved_graph.crossing_list.remove(target_crossing)
+        resolved_graph.crossing_number -= 1
+        del resolved_graph.planar_code[crossing]
+        return resolved_graph
 
     # ================================================================= #
     #                                                                   #
@@ -540,7 +705,8 @@ class TopologicalGraph:
 
         Note that the Jones polynomial of a single-component link (knot) is
         independent of orientation choice, but this is not necessarily true
-        for links. The orientation for links is specified in diagram_fixtures.py
+        for links. The orientation for test links is in diagram_fixtures.py,
+        and has been manually verified for a few examples.
         """
         writhe = self.writhe(orientation)
         normalized_bracket = expand(
@@ -549,6 +715,106 @@ class TopologicalGraph:
         return expand(
             normalized_bracket.subs(A, T ** Rational(-1, 4))
         )
+
+    def homflypt(self):
+        """Return the HOMFLYPT polynomial of an explicitly oriented link.
+
+        The convention is ``A*P(L+) - A**-1*P(L-) = Z*P(L0)`` with
+        ``P(unknot) = 1``. Call ``assign_planar_code`` first when crossings
+        remain. Knot values have been checked against the Rolfsen table; link
+        values have not yet been independently verified because they depend on
+        the relative orientation of their components.
+        """
+        if self.vertex_number:
+            raise ValueError(
+                "HOMFLYPT requires a link with no unresolved graph vertices."
+            )
+        if self.crossing_number and len(self.planar_code) != self.crossing_number:
+            raise ValueError(
+                "Assign a planar code with an explicit orientation before "
+                "computing HOMFLYPT."
+            )
+
+        return expand(self._homflypt())
+
+    def _homflypt(self):
+        """Build a terminating descending-diagram skein expression."""
+        bad_crossing, component_count = self._homflypt_bad_crossing()
+        if bad_crossing is None:
+            return HOMFLY_UNLINK ** (component_count - 1)
+
+        positive = self.planar_code[bad_crossing]["sign"]
+        switched = self.crossing_swap(bad_crossing)._homflypt()
+        smoothed = self.zero_crossing_resolution(bad_crossing)._homflypt()
+        if positive:
+            return A**-2 * switched + A**-1 * Z * smoothed
+        return A**2 * switched - A * Z * smoothed
+
+    def _homflypt_bad_crossing(self):
+        """Return the first under-first crossing and the current component count."""
+        if not self.crossing_number:
+            return None, self.component_count()
+
+        crossing_order = {
+            crossing.label: index
+            for index, crossing in enumerate(self.crossing_list)
+        }
+        crossings = {crossing.label: crossing for crossing in self.crossing_list}
+        ports_by_root = {}
+
+        for label, crossing in crossings.items():
+            strand_labels = self.planar_code[label]["strands"]
+            incident_edges = crossing.incident_edges
+            first_port = next(
+                port
+                for port in range(4)
+                if all(
+                    incident_edges[(port + offset) % 4].label
+                    == strand_labels[offset]
+                    for offset in range(4)
+                )
+            )
+            order = crossing_order[label]
+            for port in range(4):
+                diagram_port = (first_port + port) % 4
+                root = self.edge_find(incident_edges[diagram_port])
+                ports_by_root.setdefault(root, []).append((order, port))
+
+        mates = {}
+        for endpoints in ports_by_root.values():
+            if len(endpoints) != 2:
+                raise ValueError(
+                    "Every oriented arc must have exactly two active endpoints."
+                )
+            first, second = endpoints
+            mates[first], mates[second] = second, first
+
+        labels = [crossing.label for crossing in self.crossing_list]
+        unseen = {(order, port) for order in range(len(labels)) for port in (0, 1)}
+        seen_crossings = set()
+        active_components = 0
+
+        while unseen:
+            active_components += 1
+            current = min(unseen)
+            while current in unseen:
+                unseen.remove(current)
+                incoming_order, incoming_port = mates[current]
+                outgoing_port = incoming_port - 2
+                label = labels[incoming_order]
+
+                if label not in seen_crossings:
+                    seen_crossings.add(label)
+                    positive = self.planar_code[label]["sign"]
+                    if (outgoing_port == 0) != positive:
+                        return label, 0
+
+                current = (incoming_order, outgoing_port)
+
+        closed_components = len(
+            {self.edge_find(e) for e in self.edge_set} - set(ports_by_root)
+        )
+        return None, active_components + closed_components
 
 
     def yokota(self):

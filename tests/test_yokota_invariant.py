@@ -3,7 +3,7 @@
 import pytest
 from sympy import sympify
 
-from tests.diagram_fixtures import LINK_DICTIONARY
+from tests.diagram_fixtures import EXPECTED_YOKOTA, LINK_DICTIONARY
 from tests.test_bracket_polynomial import EXPECTED_BRACKETS
 from yokota import A, DELTA, TopologicalGraph, edge, node
 
@@ -127,6 +127,13 @@ def test_yokota_one_vertex_example() -> None:
     loop_value = -A**2 - A**-2
 
     assert (evaluated_yokota(graph) - (loop_value**3 - loop_value)).expand() == 0
+
+
+def test_yokota_r5_matches_expected() -> None:
+    """The Reidemeister V fixture must have its expected Yokota invariant."""
+    assert (
+        evaluated_yokota(LINK_DICTIONARY["r5"]) - EXPECTED_YOKOTA["r5"]
+    ).expand() == 0
 
 
 def test_yokota_uses_every_two_vertex_resolution() -> None:
