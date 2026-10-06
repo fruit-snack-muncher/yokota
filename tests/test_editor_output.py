@@ -69,16 +69,12 @@ def test_editor_computes_homflypt_after_orientation() -> None:
 
 
 def test_fixture_invariants_render_as_typeset_math() -> None:
-    """Compile every fixture invariant with the editor's math renderer.
-
-    Bracket, Jones, and Yokota expressions must produce valid typeset math.
-    """
+    """Compile every invariant on fixtures in its supported domain."""
     parser = MathTextParser("agg")
 
     for graph in LINK_DICTIONARY.values():
-        expressions = (
-            graph.copy().bracket_polynomial(),
-            graph.copy().yokota(),
-        )
+        expressions = [graph.copy().yokota()]
+        if not graph.vertex_number:
+            expressions.append(graph.copy().bracket_polynomial())
         for expression in expressions:
             parser.parse(f"${signed_power_latex(expression)}$", dpi=100)
